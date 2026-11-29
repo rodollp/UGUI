@@ -667,9 +667,26 @@ public static class MapValidation
             && run.Relics.Contains(remaining) && !relicButton.gameObject.activeSelf && run.Gold == gold,
             "Clicking the relic pays it once without adding the unclaimed gold");
         NextButton().onClick.Invoke();
-        Expect(offer.IsSkipped && run.MasterDeck.Cards.Count == cards && run.Relics.Contains(remaining)
-            && run.Gold == gold,
-            "Continuing skips unclaimed gold and card rewards while keeping the claimed relic");
+        var mapUI = Find<RunMapUI>();
+        var reopen = mapUI.transform.Find("ReopenRewards")?.GetComponent<Button>();
+        Expect(reopen != null && reopen.gameObject.activeInHierarchy && ReferenceEquals(offer, battle.RewardOffer)
+            && battle.HasPendingGoldReward && battle.HasPendingCardReward && !battle.HasPendingRelicReward
+            && run.Gold == gold && run.MasterDeck.Cards.Count == cards,
+            "Opening the map keeps the original offer and its claim state");
+        Expect(!adventure.SelectNode(-1) && reopen.gameObject.activeInHierarchy,
+            "Rejecting a node keeps the reward return available");
+        reopen.onClick.Invoke();
+        var rewardSummary = relicButton.transform.parent;
+        Expect(rewardSummary.gameObject.activeInHierarchy && !relicButton.gameObject.activeSelf
+            && ReferenceEquals(offer, battle.RewardOffer),
+            "Returning from the map reopens the same rewards without the claimed relic");
+        rewardSummary.Find("OpenCardReward").GetComponent<Button>().onClick.Invoke();
+        var rewardUI = new SerializedObject(Find<BattleRewardUI>());
+        var card = (CardUI)rewardUI.FindProperty("rewardCards").GetArrayElementAtIndex(0).objectReferenceValue;
+        card.GetComponent<Button>().onClick.Invoke();
+        Expect(run.MasterDeck.Cards.Count == cards + 1 && battle.HasPendingGoldReward
+            && !battle.HasPendingCardReward, "The original card reward can be claimed after returning");
+        NextButton().onClick.Invoke();
         VerifyRelicBar(Find<RunMapUI>().transform, run);
 
         MapNode next = run.Map.Nodes.First(node => run.Map.CanEnter(node.Id));
@@ -679,8 +696,8 @@ public static class MapValidation
             run.CompleteStage();
             next = run.Map.Nodes.First(node => run.Map.CanEnter(node.Id));
         }
-        Expect(adventure.SelectNode(next.Id) && run.PlayerStatus.CurrentEnergy == run.PlayerStatus.MaxEnergy + 1
-            && run.PlayerStatus.AttackPower == 1,
+        Expect(adventure.SelectNode(next.Id) && battle.RewardOffer == null && run.Gold == gold
+            && run.PlayerStatus.CurrentEnergy == run.PlayerStatus.MaxEnergy + 1 && run.PlayerStatus.AttackPower == 1,
             "The chest and elite drops both apply in the next battle");
     }
 

@@ -21,6 +21,7 @@ public class RunMapUI : MonoBehaviour
     private bool isPreview;
     private Button returnTitleButton;
     private Button closePreviewButton;
+    private Button reopenRewardsButton;
     private readonly List<NodeView> nodeViews = new List<NodeView>();
     private readonly List<PathView> pathViews = new List<PathView>();
     private (int Gold, int Cards) displayedStatus = (-1, -1);
@@ -148,6 +149,7 @@ public class RunMapUI : MonoBehaviour
 
     public void Refresh()
     {
+        RefreshRewardButton();
         RunManager run = adventure.Run;
         healthView?.Bind(run.HasMap ? run.PlayerStatus : null);
         if (!run.HasMap || run.PlayerStatus == null) return;
@@ -179,6 +181,25 @@ public class RunMapUI : MonoBehaviour
             scroll.verticalNormalizedPosition = Mathf.Clamp01((80 + row * RowSpacing - height / 2)
                 / Mathf.Max(1, graphRoot.rect.height - height));
         }
+    }
+
+    private void RefreshRewardButton()
+    {
+        bool canReopen = !isPreview && adventure.CanReopenRewards;
+        if (canReopen && reopenRewardsButton == null)
+        {
+            Transform exit = transform.Find("ReturnTitle");
+            if (exit == null || !exit.TryGetComponent(out Button template)) return;
+
+            reopenRewardsButton = Instantiate(template, transform);
+            reopenRewardsButton.name = "ReopenRewards";
+            reopenRewardsButton.onClick = new Button.ButtonClickedEvent();
+            reopenRewardsButton.onClick.AddListener(adventure.ReopenRewards);
+            reopenRewardsButton.GetComponentInChildren<TMP_Text>(true).text = "보상으로 돌아가기";
+            var rect = (RectTransform)reopenRewardsButton.transform;
+            rect.anchoredPosition += Vector2.right * (rect.rect.width + 20f);
+        }
+        if (reopenRewardsButton != null) reopenRewardsButton.gameObject.SetActive(canReopen);
     }
 
     private void RefreshStatus()

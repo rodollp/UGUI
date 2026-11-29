@@ -45,13 +45,17 @@ public class BattleManager : MonoBehaviour
     public event Action OnBattleChanged;
     public event Action<bool> OnBattleEnded;
 
-    public void StartBattle()
+    public void StartBattle() => TryStartBattle(enteringMapNode: false);
+
+    internal bool TryStartMapBattle() => TryStartBattle(enteringMapNode: true);
+
+    private bool TryStartBattle(bool enteringMapNode)
     {
         if (State == BattleState.Preparing || State == BattleState.PlayerTurn || State == BattleState.EnemyTurn)
-            return;
-        if (State == BattleState.Victory && HasPendingRewards) return;
+            return false;
+        if (State == BattleState.Victory && HasPendingRewards && !enteringMapNode) return false;
         if (runManager != null && runManager.HasMap
-            && (runManager.Map.ActiveNode == null || !runManager.Map.ActiveNode.IsCombat)) return;
+            && (runManager.Map.ActiveNode == null || !runManager.Map.ActiveNode.IsCombat)) return false;
         EncounterData selected = runManager != null && (runManager.HasMap || runManager.HasStageSequence)
             ? runManager.CurrentEncounter : encounter;
         if (runManager == null || runManager.PlayerStatus == null || runManager.PlayerStatus.IsDead
@@ -60,14 +64,14 @@ public class BattleManager : MonoBehaviour
             || selected == null || !selected.IsValid())
         {
             Debug.LogError("전투를 시작할 수 없습니다. 플레이어, 덱, 적 조합 및 참조를 확인하세요.");
-            return;
+            return false;
         }
 
         BattleRewardData rewards = selected.Rewards != null ? selected.Rewards : defaultRewards;
         if (rewards == null || !rewards.IsValid())
         {
             Debug.LogError("골드 범위와 서로 다른 카드 3장 이상의 보상 풀을 설정하세요.");
-            return;
+            return false;
         }
         AbortBattle();
         battleRewards = rewards;
@@ -79,6 +83,7 @@ public class BattleManager : MonoBehaviour
         cardManager.InitializeBattle(this);
         Turn = 0;
         BeginPlayerTurn();
+        return true;
     }
 
     private void PreparePlayer()
@@ -225,9 +230,14 @@ public class BattleManager : MonoBehaviour
     public void ContinueAfterRewards()
     {
         if (!CanResolveRewards) return;
+        if (runManager.HasMap)
+        {
+            adventure?.ReturnToMap();
+            return;
+        }
         remainingRewardsSkipped = true;
         RewardOffer.TrySkip();
-        if (!runManager.HasMap && (!runManager.HasStageSequence || runManager.IsRunComplete))
+        if (!runManager.HasStageSequence || runManager.IsRunComplete)
         {
             screenFlowController?.ShowTitleScreen();
             return;
@@ -239,7 +249,7 @@ public class BattleManager : MonoBehaviour
     {
         if (runManager.HasMap)
         {
-            if (adventure != null) adventure.ReturnToMap();
+            if (!HasPendingRewards) adventure?.ReturnToMap();
             return;
         }
         if (State != BattleState.Victory || HasPendingRewards

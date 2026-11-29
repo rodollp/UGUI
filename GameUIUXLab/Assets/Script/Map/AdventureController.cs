@@ -8,6 +8,8 @@ public class AdventureController : MonoBehaviour
     [SerializeField] private BattleManager battleManager;
     [SerializeField] private UIScreenFlowController screenFlow;
     public RunManager Run => runManager;
+    public bool CanReopenRewards => screenFlow.IsMap && !screenFlow.IsOverlayOpen
+        && runManager.HasMap && runManager.Map.ActiveNode == null && battleManager.HasPendingRewards;
     public MapEventData CurrentEvent { get; private set; }
     public bool EventResolved { get; private set; }
     public string EventResult { get; private set; }
@@ -39,6 +41,7 @@ public class AdventureController : MonoBehaviour
         MapNode node = runManager.Map.ActiveNode;
         if (node.IsCombat) return EnterBattle();
 
+        if (battleManager.State == BattleState.Victory) battleManager.AbortBattle();
         ResetEvent();
         CurrentEvent = node.Event;
         if (node.Shop != null) OpenShop(node.Shop);
@@ -50,8 +53,7 @@ public class AdventureController : MonoBehaviour
     private bool EnterBattle()
     {
         screenFlow.ShowPlayScreen();
-        battleManager.StartBattle();
-        if (battleManager.State == BattleState.PlayerTurn) return true;
+        if (battleManager.TryStartMapBattle()) return true;
 
         runManager.Map.CancelActiveNode();
         screenFlow.ShowMapScreen();
@@ -146,10 +148,14 @@ public class AdventureController : MonoBehaviour
 
     public void ReturnToMap()
     {
-        if (!runManager.HasMap || battleManager.State != BattleState.Victory
-            || battleManager.HasPendingRewards) return;
-        battleManager.AbortBattle();
+        if (!runManager.HasMap || !screenFlow.IsResult || battleManager.State != BattleState.Victory) return;
+        if (!battleManager.HasPendingRewards) battleManager.AbortBattle();
         screenFlow.ShowMapScreen();
+    }
+
+    public void ReopenRewards()
+    {
+        if (CanReopenRewards) screenFlow.ShowResultScreen();
     }
 
     private void ResetEvent()
