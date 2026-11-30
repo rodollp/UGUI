@@ -805,7 +805,7 @@ public static class MapValidation
             && shop.gameObject.activeInHierarchy && shop.OfferViews.Count == 5,
             "shop button immediately opens card offers");
         var inventory = adventure.CurrentShop;
-        Transform relicRow = shop.transform.Find("RelicOffers");
+        Transform relicRow = shop.transform.Find("ShopOffers/RelicOffers");
         Expect(inventory.Relics.Count == ShopInventory.RelicCount && inventory.Relics.All(relic => !run.OwnsRelic(relic))
             && relicRow.GetComponentsInChildren<Button>().Count(offerButton => offerButton.interactable) == 3,
             "The shop shows three unowned relics");
@@ -827,7 +827,7 @@ public static class MapValidation
         shop.ConfirmButton.onClick.Invoke();
         Expect(run.Gold == 225 && run.MasterDeck.Cards.Count == cards + 1
             && inventory.IsSold(inventory.DiscountIndex), "discounted shop purchase updates gold, deck and stock");
-        Button remove = shop.transform.Find("RemoveCard").GetComponent<Button>();
+        Button remove = shop.transform.Find("ShopOffers/RemoveCard").GetComponent<Button>();
         remove.onClick.Invoke();
         shop.RemovalViews[0].GetComponent<Button>().onClick.Invoke();
         shop.ConfirmButton.onClick.Invoke();
@@ -852,7 +852,7 @@ public static class MapValidation
         RelicData nextDrop = sharedRewards.CreateOffer(new System.Random(0), run.Relics).Relic;
         Expect(nextDrop != null && !run.OwnsRelic(nextDrop), "Chest and elite drops skip the purchased relic");
 
-        shop.transform.Find("LeaveShop").GetComponent<Button>().onClick.Invoke();
+        shop.transform.Find("ShopOffers/LeaveShop").GetComponent<Button>().onClick.Invoke();
         Expect(flow.IsMap && node.Completed && run.Map.ActiveNode == null && !adventure.SelectNode(node.Id),
             "leaving closes the shop and completes its node once");
         VerifyRelicBar(Find<RunMapUI>().transform, run);

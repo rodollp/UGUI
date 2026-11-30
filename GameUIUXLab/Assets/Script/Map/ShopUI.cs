@@ -15,6 +15,8 @@ public class ShopUI : MonoBehaviour
     private readonly Button[] relicOffers = new Button[ShopInventory.RelicCount];
     private readonly List<CardUI> removalViews = new();
     private GameObject removalPanel, detailPanel;
+    private static readonly Vector2 ShopContentSize = new Vector2(1500, 900);
+    private RectTransform shopContent;
     private RectTransform removalContent;
     private ScrollRect removalScroll;
     private CardUI detailCard;
@@ -33,19 +35,22 @@ public class ShopUI : MonoBehaviour
         adventure = controller; template = cardTemplate; fontTemplate = textTemplate;
         gameObject.AddComponent<Image>().color = new Color(.045f, .055f, .07f, 1);
         Stretch((RectTransform)transform, Vector2.zero, Vector2.zero);
-        Text(transform, "Title", "떠돌이 상점", new Vector2(0, -55), new Vector2(1000, 65), new Vector2(.5f, 1), 38);
-        wallet = Text(transform, "Wallet", "", new Vector2(0, -115), new Vector2(1000, 50), new Vector2(.5f, 1));
+        shopContent = Rect("ShopOffers", transform);
+        Place(shopContent, new Vector2(.5f, .5f), Vector2.zero, ShopContentSize);
+        FitShopContent();
+        Text(shopContent, "Title", "떠돌이 상점", new Vector2(0, -48), new Vector2(1000, 65), new Vector2(.5f, 1), 38);
+        wallet = Text(shopContent, "Wallet", "", new Vector2(0, -104), new Vector2(1000, 50), new Vector2(.5f, 1));
         for (int i = 0; i < ShopInventory.CardCount; i++)
         {
-            RectTransform slot = Rect("Offer" + i, transform);
-            Place(slot, new Vector2(.5f, .5f), new Vector2((i - 2) * 285, 80), new Vector2(260, 460));
-            CardUI view = Card(slot, new Vector2(0, 35));
+            RectTransform slot = Rect("Offer" + i, shopContent);
+            Place(slot, new Vector2(.5f, .5f), new Vector2((i - 2) * 252, 132), new Vector2(236, 320));
+            CardUI view = Card(slot, Vector2.zero, scale: .72f);
             int index = i; view.OnCardClicked += _ => SelectOffer(index);
             offers.Add(view);
-            prices.Add(Text(slot, "Price", "", new Vector2(0, -200), new Vector2(280, 90)));
+            prices.Add(Text(slot, "Price", "", new Vector2(0, -192), new Vector2(236, 72)));
         }
-        var relicRow = Rect("RelicOffers", transform);
-        Place(relicRow, new Vector2(.5f, 0), new Vector2(0, 318), new Vector2(1400, 82));
+        var relicRow = Rect("RelicOffers", shopContent);
+        Place(relicRow, new Vector2(.5f, 0), new Vector2(0, 294), new Vector2(1400, 82));
         Text(relicRow, "Heading", "유물", new Vector2(-600, 0), new Vector2(100, 60), fontSize: 27);
         for (int i = 0; i < relicOffers.Length; i++)
         {
@@ -54,11 +59,22 @@ public class ShopUI : MonoBehaviour
                 () => SelectRelicOffer(index), new Vector2(.5f, .5f), 326);
             relicOffers[i].GetComponentInChildren<TMP_Text>().fontSize = 23;
         }
-        message = Text(transform, "Message", "", new Vector2(0, 235), new Vector2(1500, 54), new Vector2(.5f, 0), 26);
-        removeButton = Button(transform, "RemoveCard", "", new Vector2(0, 155), OpenRemoval, new Vector2(.5f, 0), 460);
-        Button(transform, "LeaveShop", "상점 나가기", new Vector2(0, 65), adventure.LeaveShop, new Vector2(.5f, 0));
+        message = Text(shopContent, "Message", "", new Vector2(0, 220), new Vector2(1500, 54), new Vector2(.5f, 0), 26);
+        removeButton = Button(shopContent, "RemoveCard", "", new Vector2(0, 148), OpenRemoval, new Vector2(.5f, 0), 460);
+        Button(shopContent, "LeaveShop", "상점 나가기", new Vector2(0, 59), adventure.LeaveShop, new Vector2(.5f, 0));
         BuildRemoval(); BuildDetail();
     }
+    private void OnRectTransformDimensionsChange() => FitShopContent();
+
+    private void FitShopContent()
+    {
+        if (shopContent == null) return;
+        Rect available = ((RectTransform)transform).rect;
+        if (available.width <= 0 || available.height <= 0) return;
+        float scale = Mathf.Min(1f, Mathf.Min(available.width / ShopContentSize.x, available.height / ShopContentSize.y));
+        shopContent.localScale = Vector3.one * scale;
+    }
+
     private void OnEnable()
     {
         if (adventure == null) return;
@@ -302,15 +318,18 @@ public class ShopUI : MonoBehaviour
         else adventure.LeaveShop();
         return true;
     }
-    private CardUI Card(Transform parent, Vector2 position)
+    private CardUI Card(Transform parent, Vector2 position, float scale = 1f)
     {
         // Inactive wrapper lets CardUI capture the final size/scale in Awake.
         bool active = parent.gameObject.activeSelf; parent.gameObject.SetActive(false);
         CardUI view = Instantiate(template, parent);
         Place((RectTransform)view.transform, new Vector2(.5f, .5f), position, new Vector2(240, 380));
-        view.transform.localScale = Vector3.one; view.gameObject.SetActive(true);
+        view.transform.localScale = Vector3.one * scale;
+        view.gameObject.SetActive(true);
         parent.gameObject.SetActive(active);
-        view.SetBasePosition(position); view.SetRewardMode(); view.CancelDrag();
+        view.SetBasePosition(position, scale);
+        view.SetRewardMode();
+        view.CancelDrag();
         return view;
     }
     private TMP_Text Text(Transform parent, string name, string caption, Vector2 pos, Vector2 size, Vector2? anchor = null, float fontSize = 28)

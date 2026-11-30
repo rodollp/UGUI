@@ -13,6 +13,9 @@ public class CardManager : MonoBehaviour
     [Header("Card Use Settings")]
     [SerializeField, Range(0f, 1f)] private float useHeightRatio = 0.35f;
 
+    private readonly Vector3[] healthBarCorners = new Vector3[4];
+    private Canvas handCanvas;
+    private Camera battleCamera;
     private BattleDeck battleDeck;
     private BattleManager battleManager;
     public bool IsResolvingCard { get; private set; }
@@ -20,6 +23,33 @@ public class CardManager : MonoBehaviour
     private void Awake()
     {
         playerHand.OnCardDropped += HandleCardDropped;
+        handCanvas = playerHand.GetComponentInParent<Canvas>();
+    }
+
+    private void LateUpdate()
+    {
+        if (battleDeck == null || handCanvas == null) return;
+        if (battleCamera == null) battleCamera = Camera.main;
+        if (battleCamera == null) return;
+
+        float lowestHealthBar = float.PositiveInfinity;
+        foreach (Enemy enemy in battleManager.Enemies)
+        {
+            if (!battleManager.IsValidTarget(enemy)) continue;
+            RectTransform bar = enemy.HealthBarRect;
+            if (bar == null || !bar.gameObject.activeInHierarchy) continue;
+            bar.GetWorldCorners(healthBarCorners);
+            foreach (Vector3 corner in healthBarCorners)
+            {
+                Vector3 screen = battleCamera.WorldToScreenPoint(corner);
+                if (screen.z > 0 && screen.y > 0 && screen.y < Screen.height)
+                    lowestHealthBar = Mathf.Min(lowestHealthBar, screen.y);
+            }
+        }
+
+        Canvas rootCanvas = handCanvas.rootCanvas;
+        Camera uiCamera = rootCanvas.renderMode == RenderMode.ScreenSpaceOverlay ? null : rootCanvas.worldCamera;
+        playerHand.SetScreenCeiling(lowestHealthBar, uiCamera);
     }
 
     private void OnDestroy()

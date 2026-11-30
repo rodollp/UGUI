@@ -11,6 +11,7 @@ public class Enemy : MonoBehaviour
     [SerializeField] private int currentPatternStep;
     public EnemyStatus Status => enemyStatus;
     public EnemyData Data => enemyData;
+    internal RectTransform HealthBarRect => healthBarUI != null ? healthBarUI.transform as RectTransform : null;
     public EnemyAction Intent { get; private set; }
     public int CurrentPatternStep => currentPatternStep;
     public event Action OnIntentChanged;
