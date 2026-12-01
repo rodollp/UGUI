@@ -7,7 +7,8 @@ internal sealed class RelicBarView
 {
     public const float BarHeight = 40;
     private const float MaxBarWidth = 600;
-    private const float NamesStart = 53;
+    private const float IconsStart = 53;
+    private const float IconSlotWidth = 34;
     private const float TooltipWidth = 330;
     private const float TooltipPadding = 14;
     private static readonly Color PanelColor = new(.08f, .14f, .17f, .98f);
@@ -20,7 +21,7 @@ internal sealed class RelicBarView
     private readonly TextMeshProUGUI tooltipTitle;
     private readonly TextMeshProUGUI tooltipDescription;
     private readonly float tooltipGap;
-    private readonly List<(RelicTooltipTarget Target, TextMeshProUGUI Label)> entries = new();
+    private readonly List<(RelicTooltipTarget Target, Image Icon)> entries = new();
     private RelicTooltipTarget hovered;
     private (RunManager Run, int RunVersion, int Count) displayed;
 
@@ -62,16 +63,16 @@ internal sealed class RelicBarView
         panel.gameObject.SetActive(status.Count > 0);
         if (status.Count == 0) return;
 
-        float x = NamesStart;
-        float maxNameWidth = (MaxBarWidth - NamesStart - TooltipPadding) / status.Count;
+        float x = IconsStart;
+        float width = Mathf.Min(IconSlotWidth, (MaxBarWidth - IconsStart - TooltipPadding) / status.Count);
         for (int i = 0; i < status.Count; i++)
         {
             if (i == entries.Count) entries.Add(CreateEntry());
-            var (target, label) = entries[i];
+            var (target, icon) = entries[i];
             RelicData relic = run.Relics[i];
-            label.text = relic.DisplayName;
-            target.Bind(this, relic);
-            float width = Mathf.Min(maxNameWidth, Mathf.Ceil(label.GetPreferredValues(label.text).x) + 18);
+            icon.sprite = relic.Icon;
+            icon.color = relic.Icon != null ? Color.white : AccentColor;
+            target.SetRelic(relic);
             Place(target.Rect, new Vector2(x, -3), new Vector2(width, BarHeight - 6));
             target.gameObject.SetActive(true);
             x += width;
@@ -110,22 +111,22 @@ internal sealed class RelicBarView
         tooltip.gameObject.SetActive(false);
     }
 
-    private (RelicTooltipTarget, TextMeshProUGUI) CreateEntry()
+    private (RelicTooltipTarget, Image) CreateEntry()
     {
         RectTransform rect = CreatePanel(panel, "Relic");
         var hitArea = rect.GetComponent<Image>();
         hitArea.color = Color.clear;
         hitArea.raycastTarget = true;
         var target = rect.gameObject.AddComponent<RelicTooltipTarget>();
+        target.Bind(ShowTooltip, HideTooltip);
 
-        TextMeshProUGUI nameLabel = CreateLabel(rect, "Name", 23);
-        nameLabel.alignment = TextAlignmentOptions.Center;
-        nameLabel.overflowMode = TextOverflowModes.Ellipsis;
-        nameLabel.rectTransform.anchorMin = Vector2.zero;
-        nameLabel.rectTransform.anchorMax = Vector2.one;
-        nameLabel.rectTransform.offsetMin = new Vector2(4, 0);
-        nameLabel.rectTransform.offsetMax = new Vector2(-4, 0);
-        return (target, nameLabel);
+        RectTransform iconRect = CreatePanel(rect, "Icon");
+        iconRect.anchorMin = new Vector2(.1f, .1f);
+        iconRect.anchorMax = new Vector2(.9f, .9f);
+        iconRect.offsetMin = iconRect.offsetMax = Vector2.zero;
+        var icon = iconRect.GetComponent<Image>();
+        icon.preserveAspect = true;
+        return (target, icon);
     }
 
     private TextMeshProUGUI CreateLabel(Transform parent, string name, float size)

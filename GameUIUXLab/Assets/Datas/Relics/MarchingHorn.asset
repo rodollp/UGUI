@@ -13,6 +13,7 @@ MonoBehaviour:
   m_Name: MarchingHorn
   m_EditorClassIdentifier: Assembly-CSharp::RelicData
   DisplayName: "\uC9C4\uAD70\uC758 \uB098\uD314"
+  Icon: {fileID: 21300000, guid: 7069f1d4ecf74eab8d28a94caf3782a2, type: 3}
   BattleEndHeal: 0
   FirstTurnBlock: 0
   FirstTurnEnergy: 1

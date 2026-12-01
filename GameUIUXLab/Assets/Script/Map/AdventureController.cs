@@ -10,9 +10,15 @@ public class AdventureController : MonoBehaviour
     public RunManager Run => runManager;
     public bool CanReopenRewards => screenFlow.IsMap && !screenFlow.IsOverlayOpen
         && runManager.HasMap && runManager.Map.ActiveNode == null && battleManager.HasPendingRewards;
+    public MapNode ReopenableTreasure => screenFlow.IsMap && !screenFlow.IsOverlayOpen
+        && PendingTreasureRelic != null && runManager.PlayerStatus is { IsDead: false }
+        && runManager.Map is { ActiveNode: null, LastCompletedNode: { Type: MapNodeType.Treasure } treasure }
+        && treasure.Event == CurrentEvent ? treasure : null;
     public MapEventData CurrentEvent { get; private set; }
     public bool EventResolved { get; private set; }
     public string EventResult { get; private set; }
+    public bool IsTreasureEvent { get; private set; }
+    public RelicData PendingTreasureRelic { get; private set; }
     public ShopInventory CurrentShop { get; private set; }
     public bool IsShopping => CurrentShop != null && !EventResolved;
     public string ShopMessage { get; private set; }
@@ -37,13 +43,20 @@ public class AdventureController : MonoBehaviour
 
     public bool SelectNode(int id)
     {
-        if (!screenFlow.IsMap || !runManager.TryEnterMapNode(id)) return false;
+        if (!screenFlow.IsMap) return false;
+        if (ReopenableTreasure?.Id == id)
+        {
+            screenFlow.ShowEventScreen();
+            return true;
+        }
+        if (!runManager.TryEnterMapNode(id)) return false;
         MapNode node = runManager.Map.ActiveNode;
         if (node.IsCombat) return EnterBattle();
 
         if (battleManager.State == BattleState.Victory) battleManager.AbortBattle();
         ResetEvent();
         CurrentEvent = node.Event;
+        IsTreasureEvent = node.Type == MapNodeType.Treasure;
         if (node.Shop != null) OpenShop(node.Shop);
         screenFlow.ShowEventScreen();
         OnEventChanged?.Invoke();
@@ -53,7 +66,11 @@ public class AdventureController : MonoBehaviour
     private bool EnterBattle()
     {
         screenFlow.ShowPlayScreen();
-        if (battleManager.TryStartMapBattle()) return true;
+        if (battleManager.TryStartMapBattle())
+        {
+            ResetEvent();
+            return true;
+        }
 
         runManager.Map.CancelActiveNode();
         screenFlow.ShowMapScreen();
@@ -118,7 +135,7 @@ public class AdventureController : MonoBehaviour
         int gold = runManager.Gold;
         if (!runManager.TrySpendGold(choice.GoldCost)) { EventResolved = false; return false; }
         RelicData relic = choice.Relic;
-        if (runManager.Map.ActiveNode.Type == MapNodeType.Treasure && CurrentEvent.TreasureRelicRewards != null)
+        if (IsTreasureEvent && CurrentEvent.TreasureRelicRewards != null)
             relic = CurrentEvent.TreasureRelicRewards.RollRelic(treasureRandom, runManager.Relics);
         string originalName = card?.Version.CardName;
         if (card != null) card.TryUpgrade();
@@ -129,7 +146,8 @@ public class AdventureController : MonoBehaviour
             + (long)runManager.PlayerStatus.MaxHp * choice.HealPercent / 100);
         runManager.PlayerStatus.Heal(heal);
         if (choice.Card != null) runManager.MasterDeck.AddCard(new CardInstance(choice.Card));
-        bool acquiredRelic = runManager.TryAddRelic(relic);
+        bool acquiredRelic = !IsTreasureEvent && runManager.TryAddRelic(relic);
+        PendingTreasureRelic = IsTreasureEvent ? relic : null;
         runManager.CompleteStage();
         EventResult = choice.Result + $"\n\n체력 {runManager.PlayerStatus.CurrentHp - hp:+0;-0;0} · 골드 {runManager.Gold - gold:+0;-0;0}"
             + (choice.Card != null ? $"\n{choice.Card.CardName} 카드를 획득했습니다." : "");
@@ -139,10 +157,20 @@ public class AdventureController : MonoBehaviour
         return true;
     }
 
+    public bool TryClaimTreasureRelic()
+    {
+        if (!screenFlow.IsEvent || screenFlow.IsOverlayOpen || !EventResolved
+            || !runManager.TryAddRelic(PendingTreasureRelic)) return false;
+
+        PendingTreasureRelic = null;
+        OnEventChanged?.Invoke();
+        return true;
+    }
+
     public void ReturnFromEvent()
     {
         if (!screenFlow.IsEvent || !EventResolved) return;
-        ResetEvent();
+        if (PendingTreasureRelic == null) ResetEvent();
         screenFlow.ShowMapScreen();
     }
 
@@ -161,6 +189,8 @@ public class AdventureController : MonoBehaviour
     private void ResetEvent()
     {
         CurrentEvent = null; EventResolved = false; EventResult = ""; upgradeChoice = -1;
+        IsTreasureEvent = false;
+        PendingTreasureRelic = null;
         CurrentShop = null; ShopMessage = "";
     }
 

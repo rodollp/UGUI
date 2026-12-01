@@ -379,6 +379,8 @@ public static class MapValidation
                 if (node.Type == MapNodeType.Treasure)
                 {
                     treasuresOpened++;
+                    Expect(run.Relics.Count == beforeRelics && adventure.TryClaimTreasureRelic(),
+                        "The treasure relic must be claimed separately");
                     Expect(completed == config.TreasureRow && run.Gold == beforeGold + 25
                         && run.Relics.Count == beforeRelics + 1,
                         "sixth clicked node grants treasure gold and one unowned relic");
@@ -458,7 +460,7 @@ public static class MapValidation
         var scroll = Find<RunMapUI>().GetComponentInChildren<ScrollRect>(true);
         Expect(scroll != null && scroll.vertical && !scroll.horizontal && scroll.content.rect.height > scroll.viewport.rect.height,
             "map uses a vertical scroll viewport with spacious rows");
-        var relicChecks = VerifyRelics(run, adventure, battle);
+        var relicChecks = VerifyRelics(run, adventure, battle, flow);
         while (relicChecks.MoveNext()) yield return relicChecks.Current;
         VerifyStrikeRelic(config, run, adventure, battle);
         VerifyEliteRelicReward(run, adventure, battle);
@@ -466,7 +468,7 @@ public static class MapValidation
         UnityEngine.Object.Destroy(paidEvent);
     }
 
-    private static IEnumerator VerifyRelics(RunManager run, AdventureController adventure, BattleManager battle)
+    private static IEnumerator VerifyRelics(RunManager run, AdventureController adventure, BattleManager battle, UIScreenFlowController flow)
     {
         RelicData crest = AssetDatabase.LoadAssetAtPath<RelicData>("Assets/Datas/Relics/WarriorCrest.asset");
         RelicData talisman = AssetDatabase.LoadAssetAtPath<RelicData>("Assets/Datas/Relics/WornTalisman.asset");
@@ -486,20 +488,50 @@ public static class MapValidation
         int beforeRelics = run.Relics.Count;
         Expect(adventure.SelectNode(treasure.Id), "The treasure opens its event screen");
         Transform eventScreen = Find<MapEventUI>().transform;
-        Button open = eventScreen.Find("Choice0").GetComponent<Button>();
+        Button open = eventScreen.Find("TreasureChest").GetComponent<Button>();
+        Sprite closedSprite = open.image.sprite;
         Expect(adventure.CurrentEvent.Choices.Length == 1 && open.gameObject.activeInHierarchy && open.interactable
+            && closedSprite != null && !eventScreen.Find("Choice0").gameObject.activeSelf
             && !eventScreen.Find("Choice1").gameObject.activeSelf && !eventScreen.Find("Choice2").gameObject.activeSelf,
             "The treasure presents one open action");
+        Expect(!eventScreen.Find("Title").gameObject.activeSelf && !eventScreen.Find("Description").gameObject.activeSelf,
+            "The chest event hides its title and narrative text");
+        Transform relicIcon = eventScreen.Find("TreasureRelicIcon");
+        Expect(!relicIcon.gameObject.activeSelf, "The closed treasure hides the relic icon");
         int gold = run.Gold;
         open.onClick.Invoke();
         Expect(adventure.EventResolved && run.Gold == gold + 25
-            && run.Relics.Count == beforeRelics + 1 && run.Relics.Contains(talisman)
-            && adventure.EventResult.Contains("골드 +25") && adventure.EventResult.Contains(talisman.DisplayName),
-            "Opening the treasure awards and shows both gold and relic");
-        Expect(!adventure.ChooseEvent(0) && !run.TryAddRelic(talisman) && run.Gold == gold + 25,
+            && run.Relics.Count == beforeRelics && !run.Relics.Contains(talisman)
+            && adventure.EventResult.Contains("골드 +25") && adventure.PendingTreasureRelic == talisman,
+            "Opening the treasure awards gold and reveals an unclaimed relic");
+        Expect(!open.interactable && open.image.sprite != null && open.image.sprite != closedSprite,
+            "Opening the chest switches its artwork and disables the open action");
+        Expect(talisman.Icon != null && relicIcon.gameObject.activeInHierarchy
+            && relicIcon.GetComponent<Image>().sprite == talisman.Icon, "The open treasure shows the awarded relic icon");
+        var relicTarget = relicIcon.GetComponent<RelicTooltipTarget>();
+        Transform relicTooltip = eventScreen.Find("RelicOfferTooltip");
+        relicTarget.OnPointerEnter(null);
+        Expect(relicTooltip.gameObject.activeInHierarchy
+            && relicTooltip.Find("Description").GetComponent<TMP_Text>().text == talisman.GetEffectDescription(),
+            "Hovering the treasure icon explains the relic effect");
+        relicTarget.OnPointerExit(null);
+        Expect(!relicTooltip.gameObject.activeSelf, "Leaving the treasure icon hides the tooltip");
+        eventScreen.Find("Continue").GetComponent<Button>().onClick.Invoke();
+        Button chestNode = NodeButton(treasure.Id);
+        Expect(flow.IsMap && chestNode.interactable && adventure.ReopenableTreasure == treasure,
+            "Leaving an unclaimed relic makes the completed chest selectable");
+        chestNode.onClick.Invoke();
+        Expect(flow.IsEvent && open.gameObject.activeInHierarchy && !open.interactable
+            && relicIcon.gameObject.activeInHierarchy && run.Gold == gold + 25 && run.Relics.Count == beforeRelics,
+            "Revisiting restores the open chest and unclaimed relic without duplicating gold");
+        relicIcon.GetComponent<Button>().onClick.Invoke();
+        Expect(run.Relics.Count == beforeRelics + 1 && run.Relics.Contains(talisman) && !relicIcon.gameObject.activeSelf,
+            "Clicking the relic adds it to the run and hides its icon");
+        Expect(!adventure.ChooseEvent(0) && !adventure.TryClaimTreasureRelic() && run.Gold == gold + 25,
             "The treasure cannot grant rewards twice");
         adventure.ReturnFromEvent();
-        Expect(!adventure.SelectNode(treasure.Id), "The opened treasure cannot be revisited");
+        Expect(adventure.PendingTreasureRelic == null && !adventure.SelectNode(treasure.Id),
+            "Returning from the treasure clears its result and the opened treasure cannot be revisited");
         VerifyRelicBar(Find<RunMapUI>().transform, run);
 
         int combats = 0;
@@ -630,7 +662,7 @@ public static class MapValidation
         {
             if (previous.Type == MapNodeType.Treasure)
             {
-                Expect(adventure.SelectNode(previous.Id) && adventure.ChooseEvent(0),
+                Expect(adventure.SelectNode(previous.Id) && adventure.ChooseEvent(0) && adventure.TryClaimTreasureRelic(),
                     "The route opens the shared chest before fighting the elite");
                 adventure.ReturnFromEvent();
                 continue;

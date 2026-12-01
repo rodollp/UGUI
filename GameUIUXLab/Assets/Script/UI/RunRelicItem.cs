@@ -18,9 +18,15 @@ public sealed class RunRelicItem : MonoBehaviour, IPointerEnterHandler, IPointer
     {
         owner = hud;
         relic = data;
-        label.text = data.DisplayName;
+        label.gameObject.SetActive(false);
+        background.rectTransform.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal, 40);
+        icon.rectTransform.anchorMin = icon.rectTransform.anchorMax = new Vector2(.5f, .5f);
+        icon.rectTransform.pivot = new Vector2(.5f, .5f);
+        icon.rectTransform.anchoredPosition = Vector2.zero;
+        icon.raycastTarget = false;
         icon.sprite = data.Icon;
-        icon.gameObject.SetActive(data.Icon != null);
+        icon.color = data.Icon != null ? Color.white : new Color(.91f, .65f, .37f);
+        icon.gameObject.SetActive(true);
     }
 
     public void Highlight(bool active) => background.color = active ? new Color(.28f, .36f, .36f) : normalColor;

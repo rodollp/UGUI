@@ -17,7 +17,7 @@ public class RunMapUI : MonoBehaviour
     private int shownVersion = -1;
     private int focusedRow = -1;
     private RunMap builtMap;
-    private (MapNode, MapNode, bool, bool) displayedMapState;
+    private (MapNode, MapNode, MapNode, bool, bool) displayedMapState;
     private bool isPreview;
     private Button returnTitleButton;
     private Button closePreviewButton;
@@ -157,7 +157,8 @@ public class RunMapUI : MonoBehaviour
         RefreshStatus();
         bool rebuilt = !ReferenceEquals(builtMap, run.Map);
         if (rebuilt) BuildMap(run);
-        var mapState = (run.Map.LastCompletedNode, run.Map.ActiveNode, run.PlayerStatus.IsDead, isPreview);
+        var mapState = (run.Map.LastCompletedNode, run.Map.ActiveNode, adventure.ReopenableTreasure,
+            run.PlayerStatus.IsDead, isPreview);
         if (!rebuilt && displayedMapState.Equals(mapState) && focusedRow >= 0) return;
         displayedMapState = mapState;
         foreach (NodeView view in nodeViews) UpdateNode(view, run);
@@ -237,7 +238,8 @@ public class RunMapUI : MonoBehaviour
 
     private void UpdateNode(NodeView view, RunManager run)
     {
-        bool available = isPreview ? view.Node == run.Map.ActiveNode : run.Map.CanEnter(view.Node.Id);
+        bool available = isPreview ? view.Node == run.Map.ActiveNode
+            : run.Map.CanEnter(view.Node.Id) || view.Node == adventure.ReopenableTreasure;
         bool completed = view.Node.Completed;
         bool interactable = !isPreview && available && !run.PlayerStatus.IsDead;
         if (view.Initialized && view.Available == available && view.Completed == completed

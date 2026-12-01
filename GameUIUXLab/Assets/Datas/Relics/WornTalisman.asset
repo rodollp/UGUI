@@ -13,5 +13,6 @@ MonoBehaviour:
   m_Name: WornTalisman
   m_EditorClassIdentifier: Assembly-CSharp::RelicData
   DisplayName: "\uB0A1\uC740 \uD638\uC2E0\uBD80"
+  Icon: {fileID: 21300000, guid: 94e922a427c248d3b6e41cdb4a66c66b, type: 3}
   BattleEndHeal: 0
   FirstTurnBlock: 4

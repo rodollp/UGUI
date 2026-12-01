@@ -13,6 +13,8 @@ public class ShopUI : MonoBehaviour
     private readonly List<CardUI> offers = new();
     private readonly List<TMP_Text> prices = new();
     private readonly Button[] relicOffers = new Button[ShopInventory.RelicCount];
+    private readonly RelicTooltipTarget[] relicOfferTargets = new RelicTooltipTarget[ShopInventory.RelicCount];
+    private RelicOfferTooltip relicTooltip;
     private readonly List<CardUI> removalViews = new();
     private GameObject removalPanel, detailPanel;
     private static readonly Vector2 ShopContentSize = new Vector2(1500, 900);
@@ -49,6 +51,7 @@ public class ShopUI : MonoBehaviour
             offers.Add(view);
             prices.Add(Text(slot, "Price", "", new Vector2(0, -192), new Vector2(236, 72)));
         }
+        relicTooltip = new RelicOfferTooltip((RectTransform)transform, fontTemplate);
         var relicRow = Rect("RelicOffers", shopContent);
         Place(relicRow, new Vector2(.5f, 0), new Vector2(0, 294), new Vector2(1400, 82));
         Text(relicRow, "Heading", "유물", new Vector2(-600, 0), new Vector2(100, 60), fontSize: 27);
@@ -58,6 +61,7 @@ public class ShopUI : MonoBehaviour
             relicOffers[i] = Button(relicRow, "RelicOffer" + i, "", new Vector2((i - 1) * 350, 0),
                 () => SelectRelicOffer(index), new Vector2(.5f, .5f), 326);
             relicOffers[i].GetComponentInChildren<TMP_Text>().fontSize = 23;
+            relicOfferTargets[i] = relicTooltip.Attach(relicOffers[i].image);
         }
         message = Text(shopContent, "Message", "", new Vector2(0, 220), new Vector2(1500, 54), new Vector2(.5f, 0), 26);
         removeButton = Button(shopContent, "RemoveCard", "", new Vector2(0, 148), OpenRemoval, new Vector2(.5f, 0), 460);
@@ -130,6 +134,7 @@ public class ShopUI : MonoBehaviour
             label.text = available ? $"{relic.DisplayName}\n{shop.RelicPrice}골드" : "품절";
             label.color = available ? new Color(.95f, .9f, .78f) : Color.gray;
             relicOffers[i].interactable = available;
+            relicOfferTargets[i].SetRelic(available ? relic : null);
         }
         removeButton.GetComponentInChildren<TMP_Text>().text = shop.CardRemovalUsed
             ? "카드 제거 · 이용 완료" : $"카드 제거 · {run.CardRemovalPrice}골드";
@@ -165,6 +170,7 @@ public class ShopUI : MonoBehaviour
     private void OpenRemoval()
     {
         if (!adventure.CanRemoveShopCard) return;
+        relicTooltip.Hide();
         removalPanel.SetActive(true); removalPanel.transform.SetAsLastSibling();
         RefreshRemoval(); RefreshBalances();
     }
@@ -263,6 +269,7 @@ public class ShopUI : MonoBehaviour
 
     private void OpenDetailPanel()
     {
+        relicTooltip.Hide();
         detailPanel.SetActive(true); detailPanel.transform.SetAsLastSibling();
         RefreshDetailAction();
         if (UnityEngine.EventSystems.EventSystem.current != null)

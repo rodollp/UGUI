@@ -1,3 +1,4 @@
+using System;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
@@ -5,7 +6,8 @@ using UnityEngine.UI;
 [RequireComponent(typeof(Image))]
 public sealed class RelicTooltipTarget : MonoBehaviour, IPointerEnterHandler, IPointerExitHandler
 {
-    private RelicBarView owner;
+    private Action<RelicTooltipTarget, RelicData> showTooltip;
+    private Action<RelicTooltipTarget> hideTooltip;
     private RelicData relic;
     private Image background;
 
@@ -13,9 +15,16 @@ public sealed class RelicTooltipTarget : MonoBehaviour, IPointerEnterHandler, IP
 
     private void Awake() => background = GetComponent<Image>();
 
-    internal void Bind(RelicBarView view, RelicData data)
+    internal void Bind(Action<RelicTooltipTarget, RelicData> show, Action<RelicTooltipTarget> hide)
     {
-        owner = view;
+        showTooltip = show;
+        hideTooltip = hide;
+    }
+
+    internal void SetRelic(RelicData data)
+    {
+        if (relic == data) return;
+        hideTooltip?.Invoke(this);
         relic = data;
     }
 
@@ -24,10 +33,10 @@ public sealed class RelicTooltipTarget : MonoBehaviour, IPointerEnterHandler, IP
 
     public void OnPointerEnter(PointerEventData eventData)
     {
-        if (relic != null) owner.ShowTooltip(this, relic);
+        if (relic != null) showTooltip?.Invoke(this, relic);
     }
 
-    public void OnPointerExit(PointerEventData eventData) => owner?.HideTooltip(this);
+    public void OnPointerExit(PointerEventData eventData) => hideTooltip?.Invoke(this);
 
-    private void OnDisable() => owner?.HideTooltip(this);
+    private void OnDisable() => hideTooltip?.Invoke(this);
 }
