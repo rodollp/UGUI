@@ -16,7 +16,7 @@ public static class RunMapGenerator
         PlaceShop(nodes, data, seed);
         ConnectFloors(nodes, data.Rows, random);
         ReplaceConsecutiveSpecialNodes(nodes, data, random);
-        return new RunMap(nodes, data.Rows, seed);
+        return new RunMap(nodes, data, seed);
     }
 
     private static List<MapNode> CreateNodes(RunMapData data, Random random)

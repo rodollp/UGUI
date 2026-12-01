@@ -21,9 +21,14 @@ MonoBehaviour:
   Seed: 42
   Battles:
   - {fileID: 11400000, guid: de10fdbc9c3c9164cb6c33c2e9a005c0, type: 2}
+  - {fileID: 11400000, guid: 9b5f5e958392454ab9cd490984a6fd50, type: 2}
+  HardBattles:
   - {fileID: 11400000, guid: 75262c74cf76c3d439213af3aeb5615f, type: 2}
+  - {fileID: 11400000, guid: 0bbfbe7fd18013bfc63df9d930dffbc4, type: 2}
+  HardBattlePercent: 70
   Elites:
   - {fileID: 11400000, guid: 722583fab74d84943bba4b2f09ab07cd, type: 2}
+  - {fileID: 11400000, guid: 9a7ba8959225fc05c453f137b52e2563, type: 2}
   Bosses:
   - {fileID: 11400000, guid: 5d90f8cf274d06044aaebdadfa9def81, type: 2}
   Events:

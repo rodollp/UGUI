@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 
 public enum MapNodeType { Battle, Elite, Event, Rest, Treasure, Boss, Shop }
@@ -10,7 +11,8 @@ public sealed class MapNode
     public int Column { get; }
     public MapNodeType Type { get; }
     public bool IsUnknown { get; }
-    public EncounterData Encounter { get; }
+    internal EncounterData InitialEncounter { get; }
+    public EncounterData Encounter { get; internal set; }
     public MapEventData Event { get; }
     public ShopData Shop { get; }
     public bool Completed { get; internal set; }
@@ -20,7 +22,7 @@ public sealed class MapNode
     internal MapNode(int id, int row, int column, MapNodeType type, EncounterData encounter, MapEventData data,
         bool isUnknown = false, ShopData shop = null)
     {
-        Id = id; Row = row; Column = column; Type = type; Encounter = encounter; Event = data;
+        Id = id; Row = row; Column = column; Type = type; InitialEncounter = Encounter = encounter; Event = data;
         Shop = shop;
         IsUnknown = isUnknown;
         Outgoing = outgoing.AsReadOnly();
@@ -50,6 +52,10 @@ public sealed class MapNode
 public sealed class RunMap
 {
     private readonly List<MapNode> nodes;
+    private const int IntroBattleCount = 2;
+    private readonly RunMapData data;
+    private int completedNormalBattles;
+    private EncounterData lastElite;
     public int Seed { get; }
     public int Rows { get; }
     public IReadOnlyList<MapNode> Nodes { get; }
@@ -57,10 +63,11 @@ public sealed class RunMap
     public MapNode LastCompletedNode { get; private set; }
     public bool IsComplete => LastCompletedNode != null && LastCompletedNode.Type == MapNodeType.Boss;
 
-    internal RunMap(List<MapNode> nodes, int rows, int seed)
+    internal RunMap(List<MapNode> nodes, RunMapData data, int seed)
     {
         this.nodes = nodes;
-        Nodes = nodes.AsReadOnly(); Rows = rows; Seed = seed;
+        this.data = data;
+        Nodes = nodes.AsReadOnly(); Rows = data.Rows; Seed = seed;
     }
 
     public MapNode Find(int id) => nodes.Find(n => n.Id == id);
@@ -77,13 +84,32 @@ public sealed class RunMap
     {
         MapNode node = Find(id);
         if (!CanEnterNode(node)) return false;
+        node.Encounter = SelectEncounter(node);
         ActiveNode = node;
         return true;
+    }
+
+    private EncounterData SelectEncounter(MapNode node)
+    {
+        var random = new Random(unchecked(Seed * 397 ^ node.Id));
+        if (node.Type == MapNodeType.Battle && completedNormalBattles >= IntroBattleCount
+            && data.HardBattles is { Length: > 0 } hard && random.Next(100) < data.HardBattlePercent)
+            return hard[random.Next(hard.Length)];
+
+        if (node.Type == MapNodeType.Elite && node.InitialEncounter == lastElite)
+        {
+            var alternatives = Array.FindAll(data.Elites, candidate => candidate != lastElite);
+            if (alternatives.Length > 0) return alternatives[random.Next(alternatives.Length)];
+        }
+
+        return node.InitialEncounter;
     }
 
     public bool CompleteActiveNode()
     {
         if (ActiveNode == null) return false;
+        if (ActiveNode.Type == MapNodeType.Battle) completedNormalBattles++;
+        if (ActiveNode.Type == MapNodeType.Elite) lastElite = ActiveNode.Encounter;
         ActiveNode.Completed = true;
         LastCompletedNode = ActiveNode;
         ActiveNode = null;

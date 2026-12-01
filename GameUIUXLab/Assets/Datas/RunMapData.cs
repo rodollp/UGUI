@@ -16,6 +16,8 @@ public class RunMapData : ScriptableObject
     public bool UseFixedSeed;
     public int Seed = 42;
     public EncounterData[] Battles;
+    public EncounterData[] HardBattles;
+    [Range(0, 100)] public int HardBattlePercent = 70;
     public EncounterData[] Elites;
     public EncounterData[] Bosses;
     public MapEventData[] Events;
@@ -26,6 +28,8 @@ public class RunMapData : ScriptableObject
     public bool IsValid()
     {
         if (UnknownBattlePercent < 0 || UnknownBattlePercent > 100) return false;
+        if (HardBattlePercent < 0 || HardBattlePercent > 100
+            || (HardBattles is { Length: > 0 } && !ValidEncounters(HardBattles))) return false;
         if (Shop != null && !Shop.IsValid()) return false;
         if (rows < 3 || eliteStartFloor < 2 || eliteStartFloor >= rows - 1
             || restStartFloor < 2 || restStartFloor >= rows - 1

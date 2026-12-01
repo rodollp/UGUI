@@ -60,9 +60,16 @@ public static class MapSetup
         var mapData = Asset<RunMapData>("DefaultMap", m => {
             m.Battles = new[] {
                 AssetDatabase.LoadAssetAtPath<EncounterData>("Assets/Datas/BattleSamples/GoblinEncounter.asset"),
-                AssetDatabase.LoadAssetAtPath<EncounterData>("Assets/Datas/BattleSamples/PairEncounter.asset")
+                AssetDatabase.LoadAssetAtPath<EncounterData>(Folder + "/CaveScoutEncounter.asset")
             };
-            m.Elites = new[] { eliteEncounter }; m.Bosses = new[] { mapBoss };
+            m.HardBattles = new[] {
+                AssetDatabase.LoadAssetAtPath<EncounterData>("Assets/Datas/BattleSamples/PairEncounter.asset"),
+                AssetDatabase.LoadAssetAtPath<EncounterData>(Folder + "/RaiderScoutEncounter.asset")
+            };
+            m.Elites = new[] {
+                eliteEncounter, AssetDatabase.LoadAssetAtPath<EncounterData>(Folder + "/EliteAssaultEncounter.asset")
+            };
+            m.Bosses = new[] { mapBoss };
             m.Rest = rest; m.Treasure = treasure;
         });
         if (newMap)
