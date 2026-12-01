@@ -19,7 +19,6 @@ public class RunMapUI : MonoBehaviour
     private RunMap builtMap;
     private (MapNode, MapNode, MapNode, bool, bool) displayedMapState;
     private bool isPreview;
-    private Button returnTitleButton;
     private Button closePreviewButton;
     private Button reopenRewardsButton;
     private readonly List<NodeView> nodeViews = new List<NodeView>();
@@ -50,9 +49,9 @@ public class RunMapUI : MonoBehaviour
     {
         if (closePreviewButton == null)
         {
-            Transform exit = transform.Find("ReturnTitle");
-            if (exit == null || !exit.TryGetComponent(out returnTitleButton)) return false;
-            closePreviewButton = Instantiate(returnTitleButton, transform);
+            Transform templateObject = transform.Find("MapActionButtonTemplate");
+            if (templateObject == null || !templateObject.TryGetComponent(out Button template)) return false;
+            closePreviewButton = Instantiate(template, transform);
             closePreviewButton.name = "CloseMapPreview";
             closePreviewButton.onClick = new Button.ButtonClickedEvent();
             closePreviewButton.onClick.AddListener(close);
@@ -60,7 +59,6 @@ public class RunMapUI : MonoBehaviour
         closePreviewButton.GetComponentInChildren<TMP_Text>(true).text = closeLabel;
         isPreview = true;
         focusedRow = -1;
-        returnTitleButton.gameObject.SetActive(false);
         closePreviewButton.gameObject.SetActive(true);
         return true;
     }
@@ -69,7 +67,6 @@ public class RunMapUI : MonoBehaviour
     {
         isPreview = false;
         closePreviewButton.gameObject.SetActive(false);
-        returnTitleButton.gameObject.SetActive(true);
     }
 
     private void Awake()
@@ -189,16 +186,14 @@ public class RunMapUI : MonoBehaviour
         bool canReopen = !isPreview && adventure.CanReopenRewards;
         if (canReopen && reopenRewardsButton == null)
         {
-            Transform exit = transform.Find("ReturnTitle");
-            if (exit == null || !exit.TryGetComponent(out Button template)) return;
+            Transform templateObject = transform.Find("MapActionButtonTemplate");
+            if (templateObject == null || !templateObject.TryGetComponent(out Button template)) return;
 
             reopenRewardsButton = Instantiate(template, transform);
             reopenRewardsButton.name = "ReopenRewards";
             reopenRewardsButton.onClick = new Button.ButtonClickedEvent();
             reopenRewardsButton.onClick.AddListener(adventure.ReopenRewards);
             reopenRewardsButton.GetComponentInChildren<TMP_Text>(true).text = "보상으로 돌아가기";
-            var rect = (RectTransform)reopenRewardsButton.transform;
-            rect.anchoredPosition += Vector2.right * (rect.rect.width + 20f);
         }
         if (reopenRewardsButton != null) reopenRewardsButton.gameObject.SetActive(canReopen);
     }

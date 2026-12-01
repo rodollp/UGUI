@@ -127,9 +127,9 @@ public static class MapSetup
         Set(mapUI, "nodeTemplate", nodeTemplate);
         Label(map.transform, template, "Hint", new Vector2(0, -400), new Vector2(1200, 50), 23).text =
             "밝게 표시된 노드를 클릭해 이동하세요 · 연결된 다음 층만 선택할 수 있습니다";
-        Button mapTitle = Button(map.transform, buttonTemplate, "ReturnTitle", new Vector2(0, -475),
-            new Vector2(260, 60), "타이틀로", 24);
-        UnityEventTools.AddPersistentListener(mapTitle.onClick, flow.ShowTitleScreen);
+        Button mapActionTemplate = Button(map.transform, buttonTemplate, "MapActionButtonTemplate",
+            new Vector2(0, -475), new Vector2(260, 60), "", 24);
+        mapActionTemplate.gameObject.SetActive(false);
 
         MapEventUI eventUI = events.GetComponent<MapEventUI>();
         if (eventUI == null) eventUI = events.AddComponent<MapEventUI>();
