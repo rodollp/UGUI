@@ -96,7 +96,8 @@ public static class RunHUDValidation
         Click(Ref<Button>(hud, "mapButton"));
         Expect(flow.IsPlaying && !flow.IsMapPreviewOpen && battle.CanPlayCards, "closing map resumes the same battle");
         foreach (Enemy enemy in battle.Enemies.ToArray()) enemy.Status.TakeDamage(int.MaxValue);
-        yield return null; hud.Refresh();
+        while (!flow.IsResult) yield return null;
+        hud.Refresh();
         Expect(flow.IsResult && battle.HasPendingCardReward && hud.gameObject.activeInHierarchy, "victory rewards retain HUD");
         var reward = Find<BattleRewardUI>();
         var offer = battle.RewardOffer;

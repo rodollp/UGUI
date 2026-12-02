@@ -75,10 +75,11 @@ public static class UpgradeValidation
     }
     private static T Find<T>() where T : UnityEngine.Object => UnityEngine.Object.FindObjectsByType<T>(FindObjectsInactive.Include, FindObjectsSortMode.None).Single();
     private static Button Button(CardUpgradeUI ui, string field) => (Button)new SerializedObject(ui).FindProperty(field).objectReferenceValue;
-    private static void Win()
+    private static IEnumerator Win()
     {
         BattleManager battle = Find<BattleManager>();
         foreach (var enemy in battle.Enemies.ToArray()) enemy.Status.TakeDamage(int.MaxValue);
+        while (!Find<UIScreenFlowController>().IsResult) yield return null;
         battle.TryClaimGoldReward();
         battle.TryClaimRelicReward();
         battle.TrySelectRewardCard(0);
@@ -94,7 +95,9 @@ public static class UpgradeValidation
         config.Events = new[] { smith };
         adventure.BeginRun(); run.AddGold(100);
         var node = run.Map.Nodes.Single(n => n.Row == 1 && n.Type == MapNodeType.Event);
-        adventure.SelectNode(run.Map.Nodes.First(n => n.Row == 0 && n.Column == node.Column).Id); Win();
+        adventure.SelectNode(run.Map.Nodes.First(n => n.Row == 0 && n.Column == node.Column).Id);
+        var reward = Win();
+        while (reward.MoveNext()) yield return reward.Current;
         adventure.SelectNode(node.Id);
         var target = run.MasterDeck.Cards[0]; var sibling = run.MasterDeck.Cards[1]; CardData original = target.CardData;
         int gold = run.Gold, hp = run.PlayerStatus.CurrentHp;
@@ -153,7 +156,11 @@ public static class UpgradeValidation
         while (run.Map.LastCompletedNode.Row < config.Rows - 3)
         {
             var next = run.Map.Nodes.First(n => run.Map.CanEnter(n.Id)); adventure.SelectNode(next.Id);
-            if (next.IsCombat) Win();
+            if (next.IsCombat)
+            {
+                reward = Win();
+                while (reward.MoveNext()) yield return reward.Current;
+            }
             else { adventure.ChooseEvent(adventure.CurrentEvent.Choices.Length - 1); adventure.ReturnFromEvent(); }
         }
         var rest = run.Map.Nodes.First(n => run.Map.CanEnter(n.Id)); adventure.SelectNode(rest.Id);
@@ -167,7 +174,9 @@ public static class UpgradeValidation
         adventure.BeginRun();
         Expect(run.MasterDeck.Cards.All(c => !c.IsUpgraded), "new run resets upgrades without changing source assets");
         node = run.Map.Nodes.Single(n => n.Row == 1 && n.Type == MapNodeType.Event);
-        adventure.SelectNode(run.Map.Nodes.First(n => n.Row == 0 && n.Column == node.Column).Id); Win();
+        adventure.SelectNode(run.Map.Nodes.First(n => n.Row == 0 && n.Column == node.Column).Id);
+        reward = Win();
+        while (reward.MoveNext()) yield return reward.Current;
         foreach (var card in run.MasterDeck.Cards) card.TryUpgrade();
         adventure.SelectNode(node.Id);
         Expect(!adventure.CanChooseEvent(0) && !adventure.ChooseEvent(0) && adventure.ChooseEvent(1),

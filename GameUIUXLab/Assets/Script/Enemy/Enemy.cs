@@ -83,6 +83,7 @@ public class Enemy : MonoBehaviour
                 player.ApplyDebuff(Intent.Debuff, Intent.DebuffTurns, duringEnemyTurn: true);
                 break;
             default:
+                Status.NotifyAttackStarted();
                 for (int hit = 0; hit < Math.Max(1, Intent.Hits) && !player.IsDead; hit++)
                     Status.DealAttackDamage(player, Intent.Amount);
                 break;

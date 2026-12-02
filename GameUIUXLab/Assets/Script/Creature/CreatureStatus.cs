@@ -20,6 +20,10 @@ public abstract class CreatureStatus
 
     public event Action OnStatusChanged;
     public event Action OnDead;
+    internal event Action OnAttackStarted;
+    internal event Action<bool> OnDamageReceived;
+
+    internal void NotifyAttackStarted() => OnAttackStarted?.Invoke();
 
     protected void NotifyStatusChanged() => OnStatusChanged?.Invoke();
 
@@ -45,6 +49,8 @@ public abstract class CreatureStatus
         int remainingDamage = damage - blockedDamage;
 
         CurrentHp = Math.Max(0, CurrentHp - remainingDamage);
+
+        OnDamageReceived?.Invoke(remainingDamage == 0);
 
         OnStatusChanged?.Invoke();
 

@@ -358,6 +358,8 @@ public static class BattleValidation
         Expect(!buffRow.gameObject.activeSelf && playerDebuffs.rectTransform.anchoredPosition == debuffPosition,
             "End of combat hides the buff row and restores the debuff position");
         UnityEngine.Object.Destroy(deterministicData);
+        Expect(flow.IsPlaying && !flow.IsResult, "Victory keeps the battlefield visible during the death animation");
+        while (!flow.IsResult) yield return null;
         VerifyResultText("전투 승리!", true);
         if (SystemInfo.graphicsDeviceType != UnityEngine.Rendering.GraphicsDeviceType.Null)
         {
@@ -380,6 +382,8 @@ public static class BattleValidation
         Expect(run.Gold == goldBeforeDefeat && run.MasterDeck.Cards.Count == deckBeforeDefeat
             && battle.RewardOffer == null && !battle.TrySelectRewardCard(0), "Defeat has no gold or card reward");
         Expect(status.CurrentHp == 0 && battle.HpRestoredByRelics == 0, "The warrior relic cannot revive a defeated player");
+        Expect(flow.IsPlaying && !flow.IsResult, "Defeat keeps the battlefield visible during the death animation");
+        while (!flow.IsResult) yield return null;
         VerifyResultText("패배", false);
         battle.StartNextBattle();
         Expect(battle.State == BattleState.Defeat, "Cannot advance after defeat");
@@ -401,6 +405,7 @@ public static class BattleValidation
             int goldBeforeVictory = run.Gold;
             foreach (Enemy enemy in battle.Enemies.ToArray()) enemy.Status.TakeDamage(int.MaxValue);
             Expect(battle.State == BattleState.Victory && run.StageIndex == floor + 1, "Floor victory recorded once");
+            while (!flow.IsResult) yield return null;
             RewardValidation.VerifyAndClaim(battle, run, goldBeforeVictory);
             if (floor < 2)
             {

@@ -12,12 +12,20 @@ public class DamageEffect : CardEffect
     {
         if (context == null || context.Player == null) return;
         int hitCount = HitCount;
+        bool attackStarted = false;
         for (int hit = 0; hit < hitCount; hit++)
         {
             foreach (EnemyStatus target in context.Targets)
             {
                 if (target != null && !target.IsDead)
+                {
+                    if (!attackStarted)
+                    {
+                        context.Player.NotifyAttackStarted();
+                        attackStarted = true;
+                    }
                     target.TakeDamage(GetDamagePerHit(context.Player, target, context.CardName));
+                }
             }
         }
     }

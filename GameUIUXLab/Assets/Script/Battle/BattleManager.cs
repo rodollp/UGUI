@@ -20,7 +20,15 @@ public class BattleManager : MonoBehaviour
     [SerializeField] private BattleRewardData defaultRewards;
     [SerializeField, Min(0)] private float enemyActionDelay = 0.6f;
 
+    private const string BattleArtPath = "DungeonBattle/";
+    private const float ResultScreenDelay = .68f;
     private readonly List<Enemy> enemies = new();
+    private readonly HashSet<Enemy> fallenEnemies = new();
+    private BattleSpriteMotion playerMotion;
+    private SpriteRenderer backdrop;
+    private Camera battleCamera;
+    private float backdropCameraAspect;
+    private float backdropCameraSize;
     private PlayerStatus playerStatus;
     private BattleRewardData battleRewards;
     private readonly System.Random rewardRandom = new System.Random();
@@ -78,6 +86,7 @@ public class BattleManager : MonoBehaviour
         State = BattleState.Preparing;
         BattleFloor = runManager.Floor;
         EncounterName = selected.EncounterName;
+        PrepareBackdrop(selected);
         PreparePlayer();
         SpawnEnemies(selected);
         cardManager.InitializeBattle(this);
@@ -94,6 +103,9 @@ public class BattleManager : MonoBehaviour
         playerStatus.OnStatusChanged += NotifyChanged;
         playerStatus.OnEnergyChanged += NotifyChanged;
         player.Initialize(playerStatus);
+        if (playerMotion == null && Resources.Load<Sprite>(BattleArtPath + "Warrior") is Sprite sprite)
+            playerMotion = BattleSpriteMotion.Attach(player.transform, sprite, 2.65f, 1f);
+        if (playerMotion != null) playerMotion.Bind(playerStatus);
     }
 
     private void SpawnEnemies(EncounterData selected)
@@ -104,6 +116,16 @@ public class BattleManager : MonoBehaviour
             enemy.transform.localPosition = entry.LocalPosition;
             enemy.Initialize(entry.Data);
             enemy.name = entry.Data.EnemyName;
+            if (entry.Data.EnemyName == "고블린" && Resources.Load<Sprite>(BattleArtPath + "Goblin") is Sprite sprite)
+            {
+                BattleSpriteMotion.Attach(enemy.transform, sprite, 1.95f, -1f).Bind(enemy.Status);
+                if (enemy.TryGetComponent(out CapsuleCollider targetArea))
+                {
+                    targetArea.center = new Vector3(0, .48f, 0);
+                    targetArea.radius = .68f;
+                    targetArea.height = 1.95f;
+                }
+            }
             enemy.LogPatternSource();
             enemies.Add(enemy);
             enemy.Status.OnDead += HandleEnemyDead;
@@ -111,6 +133,59 @@ public class BattleManager : MonoBehaviour
             enemy.OnIntentChanged += NotifyChanged;
             enemy.PlanNextAction();
         }
+    }
+
+    private void PrepareBackdrop(EncounterData selected)
+    {
+        if (battleCamera == null) battleCamera = Camera.main;
+        if (battleCamera == null || !battleCamera.orthographic) return;
+
+        string artwork = BattleFloor <= 4 ? "Cistern" : "Passage";
+        foreach (EnemySpawnEntry entry in selected.Enemies)
+        {
+            if (entry.Data.EnemyType != EnemyType.Boss) continue;
+            artwork = "GatekeeperRoom";
+            break;
+        }
+        Sprite sprite = Resources.Load<Sprite>(BattleArtPath + artwork);
+        if (sprite == null) return;
+
+        if (backdrop == null)
+        {
+            backdrop = new GameObject("Dungeon Backdrop", typeof(SpriteRenderer)).GetComponent<SpriteRenderer>();
+            backdrop.transform.SetParent(transform, false);
+            backdrop.sortingOrder = -100;
+        }
+        backdrop.sprite = sprite;
+        backdropCameraAspect = 0;
+        UpdateBackdrop();
+    }
+
+    private void LateUpdate()
+    {
+        if (backdrop != null && battleCamera != null) UpdateBackdrop();
+    }
+
+    private void UpdateBackdrop()
+    {
+        // The existing screen flow also keeps the player visible behind victory rewards.
+        bool visible = State != BattleState.None && player.gameObject.activeInHierarchy;
+        backdrop.enabled = visible;
+        if (!visible || (backdropCameraAspect == battleCamera.aspect
+            && backdropCameraSize == battleCamera.orthographicSize)) return;
+
+        backdropCameraAspect = battleCamera.aspect;
+        backdropCameraSize = battleCamera.orthographicSize;
+        Vector2 viewSize = new Vector2(backdropCameraAspect, 1) * (2 * backdropCameraSize);
+        Vector3 imageSize = backdrop.sprite.bounds.size;
+        float scale = Mathf.Max(viewSize.x / imageSize.x, viewSize.y / imageSize.y);
+        backdrop.transform.localScale = Vector3.one * scale;
+        // Retain the floor height when a wide viewport crops the top and bottom.
+        float floorOffset = (imageSize.y * scale - viewSize.y) * .14f;
+        backdrop.transform.position = battleCamera.transform.position
+            + battleCamera.transform.forward * (battleCamera.farClipPlane * .5f)
+            + battleCamera.transform.up * floorOffset;
+        backdrop.transform.rotation = battleCamera.transform.rotation;
     }
 
     public bool IsValidTarget(Enemy target)
@@ -171,9 +246,24 @@ public class BattleManager : MonoBehaviour
     private void HandleEnemyDead()
     {
         foreach (Enemy enemy in enemies)
-            if (enemy.Status.IsDead) enemy.gameObject.SetActive(false);
+        {
+            if (enemy.Status.IsDead && fallenEnemies.Add(enemy))
+                StartCoroutine(PlayEnemyDeath(enemy));
+        }
         if (!cardManager.IsResolvingCard) CheckBattleEnd();
         NotifyChanged();
+    }
+
+    private IEnumerator PlayEnemyDeath(Enemy enemy)
+    {
+        if (enemy.TryGetComponent(out Collider targetArea)) targetArea.enabled = false;
+        if (enemy.HealthBarRect != null) enemy.HealthBarRect.gameObject.SetActive(false);
+
+        BattleSpriteMotion motion = enemy.GetComponentInChildren<BattleSpriteMotion>();
+        if (motion != null) yield return motion.PlayDeath(fade: true);
+        else yield return BattleSpriteMotion.AnimateFall(enemy.transform, -1f);
+
+        if (enemy != null) enemy.gameObject.SetActive(false);
     }
 
     private void HandlePlayerDead() => FinishBattle(false);
@@ -194,6 +284,7 @@ public class BattleManager : MonoBehaviour
         if (State == BattleState.None || State == BattleState.Victory || State == BattleState.Defeat)
             return;
         State = won ? BattleState.Victory : BattleState.Defeat;
+        if (!won && playerMotion != null) StartCoroutine(playerMotion.PlayDeath(fade: false));
         cardManager.EndBattle();
         playerStatus.ResetCombatState();
         int hpBeforeHealing = playerStatus.CurrentHp;
@@ -207,7 +298,16 @@ public class BattleManager : MonoBehaviour
         }
         NotifyChanged();
         OnBattleEnded?.Invoke(won);
-        if (screenFlowController != null) screenFlowController.ShowResultScreen();
+        if (screenFlowController != null && State is BattleState.Victory or BattleState.Defeat)
+            StartCoroutine(ShowResultAfterDeath(State));
+    }
+
+    private IEnumerator ShowResultAfterDeath(BattleState result)
+    {
+        yield return new WaitForSeconds(ResultScreenDelay);
+        while (screenFlowController.IsPaused || screenFlowController.IsOverlayOpen) yield return null;
+        if (State == result && screenFlowController.IsPlaying)
+            screenFlowController.ShowResultScreen();
     }
 
     public bool TryClaimGoldReward()
@@ -269,6 +369,8 @@ public class BattleManager : MonoBehaviour
         HpRestoredByRelics = 0;
         battleRewards = null;
         if (cardManager != null) cardManager.EndBattle();
+        if (backdrop != null) backdrop.enabled = false;
+        if (playerMotion != null) playerMotion.Bind(null);
         ReleasePlayer();
         ReleaseEnemies();
         NotifyChanged();
@@ -297,6 +399,7 @@ public class BattleManager : MonoBehaviour
             Destroy(enemy.gameObject);
         }
         enemies.Clear();
+        fallenEnemies.Clear();
     }
 
     private void NotifyChanged() => OnBattleChanged?.Invoke();

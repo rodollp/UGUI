@@ -289,6 +289,7 @@ public static class MapValidation
             "node encounter and world enabled");
         run.PlayerStatus.Heal(4);
         foreach (Enemy enemy in battle.Enemies.ToArray()) enemy.Status.TakeDamage(int.MaxValue);
+        while (!flow.IsResult) yield return null;
         Expect(battle.State == BattleState.Victory && battle.HasPendingCardReward && entry.Completed,
             "victory completes node and awaits reward");
         Expect(!adventure.SelectNode(story.Id), "cannot leave result before reward");
@@ -354,6 +355,7 @@ public static class MapValidation
             if (node.IsCombat)
             {
                 foreach (Enemy enemy in battle.Enemies.ToArray()) enemy.Status.TakeDamage(int.MaxValue);
+                while (!flow.IsResult) yield return null;
                 Expect(battle.HasPendingCardReward, "all combat node types award rewards");
                 Expect(node.Type == MapNodeType.Elite ? battle.HasPendingRelicReward : !battle.HasPendingRelicReward,
                     "only elite victories offer a relic on the default route");
@@ -403,6 +405,7 @@ public static class MapValidation
             MapNode firstNode = run.Map.Nodes.First(n => n.Row == 0 && n.Column == merchant.Column);
             adventure.SelectNode(firstNode.Id);
             foreach (Enemy enemy in battle.Enemies.ToArray()) enemy.Status.TakeDamage(int.MaxValue);
+            while (!flow.IsResult) yield return null;
             ClaimCard(); battle.StartNextBattle(); adventure.SelectNode(merchant.Id);
             int beforeGold = run.Gold, beforeDeck = run.MasterDeck.Cards.Count;
             Expect(adventure.ChooseEvent(0) && run.Gold == beforeGold - 25
@@ -418,6 +421,7 @@ public static class MapValidation
         MapNode shrine = run.Map.Nodes.Single(n => n.Row == 1 && n.Type == MapNodeType.Event);
         adventure.SelectNode(run.Map.Nodes.First(n => n.Row == 0 && n.Column == shrine.Column).Id);
         foreach (Enemy enemy in battle.Enemies.ToArray()) enemy.Status.TakeDamage(int.MaxValue);
+        while (!flow.IsResult) yield return null;
         ClaimCard(); battle.StartNextBattle();
         run.PlayerStatus.ResetBlock();
         run.PlayerStatus.TakeDamage(run.PlayerStatus.CurrentHp - 6);
@@ -450,10 +454,12 @@ public static class MapValidation
         Expect(mysteryIcon.Unknown && mystery.Label == "미지의 장소", "mystery battle hidden before entry");
         adventure.SelectNode(approach.Id);
         foreach (var enemy in battle.Enemies.ToArray()) enemy.Status.TakeDamage(int.MaxValue);
+        while (!flow.IsResult) yield return null;
         ClaimCard(); battle.StartNextBattle();
         Expect(adventure.SelectNode(mystery.Id) && flow.IsPlaying && battle.State == BattleState.PlayerTurn,
             "question-mark battle enters normal combat");
         foreach (var enemy in battle.Enemies.ToArray()) enemy.Status.TakeDamage(int.MaxValue);
+        while (!flow.IsResult) yield return null;
         ClaimCard(); battle.StartNextBattle();
         Expect(mystery.Completed && !NodeButton(mystery.Id).GetComponentInChildren<MapNodeIcon>().Unknown,
             "resolved mystery reveals visited battle icon");
@@ -463,7 +469,8 @@ public static class MapValidation
         var relicChecks = VerifyRelics(run, adventure, battle, flow);
         while (relicChecks.MoveNext()) yield return relicChecks.Current;
         VerifyStrikeRelic(config, run, adventure, battle);
-        VerifyEliteRelicReward(run, adventure, battle);
+        var eliteChecks = VerifyEliteRelicReward(run, adventure, battle, flow);
+        while (eliteChecks.MoveNext()) yield return eliteChecks.Current;
         UnityEngine.Object.Destroy(config);
         UnityEngine.Object.Destroy(paidEvent);
     }
@@ -559,6 +566,7 @@ public static class MapValidation
             run.PlayerStatus.Heal(run.PlayerStatus.MaxHp);
             run.PlayerStatus.TakeDamage(missingHp);
             foreach (Enemy enemy in battle.Enemies.ToArray()) enemy.Status.TakeDamage(int.MaxValue);
+            while (!flow.IsResult) yield return null;
             battle.CheckBattleEnd();
             int expectedHealing = combats == 0 ? 2 : 6;
             Expect(battle.HpRestoredByRelics == expectedHealing
@@ -649,7 +657,7 @@ public static class MapValidation
             && !adventure.ChooseEvent(choice), "An owned relic disappears from the smith's options");
     }
 
-    private static void VerifyEliteRelicReward(RunManager run, AdventureController adventure, BattleManager battle)
+    private static IEnumerator VerifyEliteRelicReward(RunManager run, AdventureController adventure, BattleManager battle, UIScreenFlowController flow)
     {
         adventure.BeginRun();
         int treasureRow = run.Map.Nodes.First(node => node.Type == MapNodeType.Treasure).Row;
@@ -683,6 +691,7 @@ public static class MapValidation
             && run.PlayerStatus.CurrentEnergy == run.PlayerStatus.MaxEnergy + chestRelic.FirstTurnEnergy,
             "The relic from the chest applies in the elite encounter");
         foreach (Enemy enemy in battle.Enemies.ToArray()) enemy.Status.TakeDamage(int.MaxValue);
+        while (!flow.IsResult) yield return null;
         BattleRewardOffer offer = battle.RewardOffer;
         Expect(battle.HasPendingCardReward && battle.HasPendingGoldReward && battle.HasPendingRelicReward
             && offer.Relic == remaining && run.Relics.Count == relicCount && run.Gold == gold,
