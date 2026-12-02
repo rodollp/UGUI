@@ -1,62 +1,44 @@
-# Unity UGUI 카드 게임 UI/UX 프로젝트
+# GameUIUXLab
 
-Unity UGUI를 활용하여 제작한 카드 게임 형태의 UI/UX 실습 프로젝트입니다.
+Unity 6과 C#으로 만든 **턴제 덱빌딩 로그라이크**입니다. Slay the Spire에서 전투와 덱 성장 방식의 영감을 받았습니다. 분기형 맵에서 경로를 고르고, 전투 보상과 상점, 휴식, 보물 이벤트를 이용해 한 판 동안 덱을 발전시킵니다.
 
-카드 손패 관리, 화면 전환, HUD, 일시정지, 토스트 메시지 등
-게임에서 사용되는 기본적인 UI 시스템 구현을 목표로 제작했습니다.
+게임 클라이언트 프로그래머 포트폴리오로 개발하고 있습니다. 카드 입력부터 효과 적용까지의 실행 흐름, 런과 전투의 데이터 관리, UI와 게임 규칙의 책임 분리에 초점을 두었습니다.
 
-## 주요 기능
+## 실행 방법
 
-### 화면 전환
-- Title
-- Play
-- Pause
-- Result
-- Refresh
-- 화면 상태에 따른 `Time.timeScale` 제어
+- **Unity 에디터** `6000.6.9f1`
+- **기준 브랜치** `codex/slay-style-battle-20261111`
 
-### 카드 시스템
-- Object Pooling을 이용한 카드 UI 관리
-- 전투 시작 시 카드 드로우
-- 턴 종료 시 손패 전체 버리기
-- 버림 더미를 이용한 드로우 더미 재구성
-- 카드 사용 시 해당 카드 제거
-- 카드 수에 따른 손패 자동 정렬
+1. 저장소에서 위 브랜치를 체크아웃하고, Unity Hub에서 `GameUIUXLab` 폴더를 프로젝트로 엽니다.
+2. Project 창에서 [CardGame.unity](Assets/Scenes/CardGame.unity)를 엽니다.
+3. Unity 에디터의 Play를 누른 뒤 타이틀 화면에서 게임을 시작합니다.
 
-### 카드 UI
-- 마우스 Hover 시 카드 위치 상승
-- Hover 시 카드 확대
-- 카드 클릭 이벤트 처리
-- 이벤트를 이용한 `CardUI → PlayerHand → CardManager` 연결
+전투에서는 손패의 카드를 드래그해 사용합니다. 단일 대상 카드는 적 위에 놓고, 행동을 마쳤으면 턴 종료 버튼을 누릅니다.
 
-### HUD
-- 플레이 시간 표시
-- 턴 수 표시
-- HP Slider
-- HP가 0이 되면 Result 화면으로 전환
+## 구현 기능
 
-### Toast Message
-- Object Pooling 방식으로 Toast UI 관리
-- 카드 사용 시 Toast Message 출력
+| 시스템 | 플레이에서 확인할 수 있는 기능 |
+| --- | --- |
+| 턴제 전투 | 카드 드로우, 에너지 소비, 적 행동 예고, 상태이상, 버림 더미 재순환 |
+| 카드와 덱 성장 | 공격·스킬·파워 카드, 단일·다중 대상 효과, 카드 강화, 덱 보기 |
+| 전투 보상 | 골드와 유물 수령, 카드 후보 세 장 중 한 장 선택 |
+| 런 진행 | 분기형 맵, 일반·엘리트·보스 전투, 사건, 휴식, 상점, 보물 |
+| 전투·이벤트 UI | 손패 카드 드래그와 대상 표시, 카드 UI 풀링, HUD, 보물 상자 열림과 금화 연출 |
 
-### 입력
-- Unity Input System 사용
-- ESC 키를 이용한 Pause 
-- UI 버튼을 이용한 화면 전환
+## 핵심 설계
 
-## 주요 스크립트
+- **원본 데이터와 카드별 상태**를 분리합니다. `CardData`는 공유하는 카드 정의이고, `CardInstance`는 개별 카드의 강화 상태를 가집니다. `BattleDeck`은 전투 시작 시 `MasterDeck`의 카드 인스턴스를 복사해서 드로우 더미, 손패, 버림 더미를 관리합니다. [CardInstance.cs](Assets/Datas/CardInstance.cs) · [BattleDeck.cs](Assets/Script/Card/BattleDeck.cs)
+- **입력과 사용 판정**을 분리합니다. `CardUI`는 드롭 입력을 전달하고, `CardManager`는 현재 턴, 손패 소속, 대상, 에너지를 검증한 뒤 효과를 실행합니다. [CardUI.cs](Assets/Script/CardUI.cs) · [CardManager.cs](Assets/Script/Card/CardManager.cs)
+- **효과 처리 순서**로 카드 순환 규칙을 지킵니다. 사용한 카드는 손패에서 먼저 제거하고, 효과 실행이 끝난 뒤 버림 더미로 이동합니다. 효과로 새 카드를 뽑다가 버림 더미를 다시 섞더라도 방금 사용한 카드가 그 드로우에 포함되지 않습니다. [BattleDeck.PlayCard](Assets/Script/Card/BattleDeck.cs#L82)
 
-- `CardManager` : 카드 드로우, 사용, 버림 더미 관리 //구현 중
-- `CardUI` : 카드 클릭 및 Hover 처리
-- `PlayerHand` : 카드 풀링 및 손패 배치
-- `UIScreenFlowController` : UI 화면 상태 전환
-- `PlayHUD` : HP, 턴, 플레이 시간 표시 //아직 직접 대입중
-- `RunTimer` : 플레이 시간 관리
-- `UIManager` : Toast Message 풀링 및 출력
-- `PauseInputController` : ESC 입력 처리 // 캔슬이나 버튼을 누르는 형식 미구현
+## 검증 방법
 
-## 프로젝트 목적
+- Unity 메뉴의 **Tools → Map → Validate Adventure**에서 맵 진행과 보상 흐름을 검증할 수 있습니다. 보물 상자에 다시 들어가도 골드가 중복 지급되지 않는지 확인하는 시나리오가 포함되어 있습니다. [MapValidation.cs](Assets/Datas/Editor/MapValidation.cs)
+- **Tools → Battle → Validate Card Drag Cancel**에서 카드 드래그 취소 동작을 검증할 수 있습니다. [CardDragValidation.cs](Assets/Datas/Editor/CardDragValidation.cs)
+- 카드 보상 화면의 제목과 보물 상자의 크기·금화 연출은 에디터 Play 모드에서 해당 화면에 진입해 확인할 수 있습니다.
 
-Unity UI/UX 구조를 학습하고,
-카드 게임에서 사용할 수 있는 기본적인 화면 전환과
-카드 인터랙션 시스템을 구현하기 위해 제작했습니다.
+## 설계 문서
+
+- [시스템 구조](Design/SystemDesign.md)
+- [런 시작부터 카드 사용까지의 코드 흐름](Design/CodeFlowGuide.md)
+- [전투·카드 코드 리팩토링 기록](Design/Refactoring.md)
