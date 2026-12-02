@@ -18,11 +18,13 @@ public class BattleRewardUI : MonoBehaviour
     private TMP_Text relicText;
     private RelicTooltipTarget relicRewardTooltip;
     private Button goldRewardButton, relicRewardButton, cardRewardButton, backButton;
+    private GameObject resultHeading;
     private Transform titleButton;
     private bool cardChoicesOpen;
 
     private void Awake()
     {
+        resultHeading = transform.Find("BattleResultText")?.gameObject;
         titleButton = transform.Find("TitleButton");
         BuildRewardSummary();
         if (continueButton != null) continueButton.onClick.AddListener(Continue);
@@ -92,6 +94,7 @@ public class BattleRewardUI : MonoBehaviour
         backdrop.SetActive(won);
         summary.gameObject.SetActive(won && !cardChoicesOpen);
         choicesRoot.SetActive(cardChoicesOpen);
+        if (resultHeading != null) resultHeading.SetActive(!cardChoicesOpen);
         promptText.gameObject.SetActive(cardChoicesOpen);
         backButton.gameObject.SetActive(cardChoicesOpen);
         if (continueButton != null) continueButton.interactable = !cardChoicesOpen;
