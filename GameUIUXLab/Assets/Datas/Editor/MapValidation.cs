@@ -519,11 +519,14 @@ public static class MapValidation
         Transform eventScreen = Find<MapEventUI>().transform;
         Button open = eventScreen.Find("TreasureChest").GetComponent<Button>();
         Sprite closedSprite = open.image.sprite;
+        Button mapButton = eventScreen.Find("TreasureContinue").GetComponent<Button>();
+        Expect(!mapButton.gameObject.activeSelf, "The map button stays hidden until the chest opens");
         Expect(adventure.CurrentEvent.Choices.Length == 1 && open.gameObject.activeInHierarchy && open.interactable
             && closedSprite != null && !eventScreen.Find("Choice0").gameObject.activeSelf
             && !eventScreen.Find("Choice1").gameObject.activeSelf && !eventScreen.Find("Choice2").gameObject.activeSelf,
             "The treasure presents one open action");
-        Expect(!eventScreen.Find("Title").gameObject.activeSelf && !eventScreen.Find("Description").gameObject.activeSelf,
+        Expect(!eventScreen.Find("Title").gameObject.activeSelf && !eventScreen.Find("Description").gameObject.activeSelf
+            && !eventScreen.Find("Status").gameObject.activeSelf && !eventScreen.Find("EventContentPanel").gameObject.activeSelf,
             "The chest event hides its title and narrative text");
         Transform relicIcon = eventScreen.Find("TreasureRelicIcon");
         Expect(!relicIcon.gameObject.activeSelf, "The closed treasure hides the relic icon");
@@ -545,7 +548,9 @@ public static class MapValidation
             "Hovering the treasure icon explains the relic effect");
         relicTarget.OnPointerExit(null);
         Expect(!relicTooltip.gameObject.activeSelf, "Leaving the treasure icon hides the tooltip");
-        eventScreen.Find("Continue").GetComponent<Button>().onClick.Invoke();
+        Expect(mapButton.gameObject.activeInHierarchy && !eventScreen.Find("Continue").gameObject.activeSelf,
+            "The open chest uses the centered map button while the relic is unclaimed");
+        mapButton.onClick.Invoke();
         Button chestNode = NodeButton(treasure.Id);
         Expect(flow.IsMap && chestNode.interactable && adventure.ReopenableTreasure == treasure,
             "Leaving an unclaimed relic makes the completed chest selectable");
@@ -558,7 +563,8 @@ public static class MapValidation
             "Clicking the relic adds it to the run and hides its icon");
         Expect(!adventure.ChooseEvent(0) && !adventure.TryClaimTreasureRelic() && run.Gold == gold + 25,
             "The treasure cannot grant rewards twice");
-        adventure.ReturnFromEvent();
+        Expect(mapButton.gameObject.activeInHierarchy, "Claiming the relic keeps the map button visible");
+        mapButton.onClick.Invoke();
         Expect(adventure.PendingTreasureRelic == null && !adventure.SelectNode(treasure.Id),
             "Returning from the treasure clears its result and the opened treasure cannot be revisited");
         VerifyRelicBar(Find<RunMapUI>().transform, run);
