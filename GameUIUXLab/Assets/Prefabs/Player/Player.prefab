@@ -294,6 +294,8 @@ Transform:
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_Children:
   - {fileID: 900005}
+  - {fileID: 910001}
+  - {fileID: 910101}
   m_Father: {fileID: 281231871859979102}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &900004
@@ -320,7 +322,7 @@ Transform:
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: 0, y: 1.325, z: 0}
-  m_LocalScale: {x: 0.17252604166666666, y: 0.17252604166666666, z: 0.17252604166666666}
+  m_LocalScale: {x: 0.172526, y: 0.172526, z: 0.172526}
   m_Children: []
   m_Father: {fileID: 900002}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
@@ -338,10 +340,22 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::BattleSpriteMotion
   spriteRenderer: {fileID: 900006}
   direction: 1
+  attackDuration: 0.42
   lungeDistance: 0.42
   windupDistance: 0
   breathingSpeed: 2
   breathingHeight: 0.009
+  attackArm:
+    Shoulder: {fileID: 910001}
+    Elbow: {fileID: 910021}
+    RestAngles: {x: -29, y: 10}
+  shieldArm:
+    Shoulder: {fileID: 910101}
+    Elbow: {fileID: 910121}
+    RestAngles: {x: 4, y: 5}
+  attackWindupAngles: {x: -26, y: 43}
+  attackStrikeAngles: {x: 102, y: -65}
+  guardAngles: {x: 67, y: -54}
 --- !u!212 &900006
 SpriteRenderer:
   m_ObjectHideFlags: 0
@@ -355,7 +369,301 @@ SpriteRenderer:
   m_SortingLayerID: 0
   m_SortingLayer: 0
   m_SortingOrder: 5
-  m_Sprite: {fileID: 21300000, guid: 3349045564944dbf87a03bc605806412, type: 3}
+  m_Sprite: {fileID: 21300000, guid: 5caf8d83d63b4bf7926fa36f341e3f35, type: 3}
+  m_Color: {r: 1, g: 1, b: 1, a: 1}
+  m_Size: {x: 1, y: 1}
+  m_WasSpriteAssigned: 1
+--- !u!1 &910000
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 910001}
+  m_Layer: 0
+  m_Name: Sword Shoulder
+  m_TagString: Untagged
+  m_IsActive: 1
+--- !u!4 &910001
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 910000}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: -0.25038, w: 0.9681476}
+  m_LocalPosition: {x: -0.2432617, y: 2.0616862, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children:
+  - {fileID: 910011}
+  - {fileID: 910021}
+  m_Father: {fileID: 900002}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: -29}
+--- !u!1 &910010
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 910011}
+  - component: {fileID: 910012}
+  m_Layer: 0
+  m_Name: Sword Upper Arm
+  m_TagString: Untagged
+  m_IsActive: 1
+--- !u!4 &910011
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 910010}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: -0.010248, y: -0.1685234, z: 0}
+  m_LocalScale: {x: 0.1138672, y: 0.1138672, z: 0.1138672}
+  m_Children: []
+  m_Father: {fileID: 910001}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!212 &910012
+SpriteRenderer:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 910010}
+  m_Enabled: 1
+  m_Materials:
+  - {fileID: 10754, guid: 0000000000000000f000000000000000, type: 0}
+  m_SortingLayerID: 0
+  m_SortingLayer: 0
+  m_SortingOrder: 6
+  m_Sprite: {fileID: 21300000, guid: 71a7d3df530e426aa2968e40bdcf583c, type: 3}
+  m_Color: {r: 1, g: 1, b: 1, a: 1}
+  m_Size: {x: 1, y: 1}
+  m_WasSpriteAssigned: 1
+--- !u!1 &910020
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 910021}
+  m_Layer: 0
+  m_Name: Sword Elbow
+  m_TagString: Untagged
+  m_IsActive: 1
+--- !u!4 &910021
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 910020}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0.0871557, w: 0.9961947}
+  m_LocalPosition: {x: -0.0398535, y: -0.3871484, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children:
+  - {fileID: 910031}
+  m_Father: {fileID: 910001}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 10}
+--- !u!1 &910030
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 910031}
+  - component: {fileID: 910032}
+  m_Layer: 0
+  m_Name: Sword Forearm
+  m_TagString: Untagged
+  m_IsActive: 1
+--- !u!4 &910031
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 910030}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0.291293, y: -0.1937813, z: 0}
+  m_LocalScale: {x: 0.1242188, y: 0.1242188, z: 0.1242188}
+  m_Children: []
+  m_Father: {fileID: 910021}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!212 &910032
+SpriteRenderer:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 910030}
+  m_Enabled: 1
+  m_Materials:
+  - {fileID: 10754, guid: 0000000000000000f000000000000000, type: 0}
+  m_SortingLayerID: 0
+  m_SortingLayer: 0
+  m_SortingOrder: 9
+  m_Sprite: {fileID: 21300000, guid: 95362a5ce8c340f986934dd9a9038842, type: 3}
+  m_Color: {r: 1, g: 1, b: 1, a: 1}
+  m_Size: {x: 1, y: 1}
+  m_WasSpriteAssigned: 1
+--- !u!1 &910100
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 910101}
+  m_Layer: 0
+  m_Name: Shield Shoulder
+  m_TagString: Untagged
+  m_IsActive: 1
+--- !u!4 &910101
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 910100}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0.0348995, w: 0.9993908}
+  m_LocalPosition: {x: 0.2329102, y: 1.9840495, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children:
+  - {fileID: 910111}
+  - {fileID: 910121}
+  m_Father: {fileID: 900002}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 4}
+--- !u!1 &910110
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 910111}
+  - component: {fileID: 910112}
+  m_Layer: 0
+  m_Name: Shield Upper Arm
+  m_TagString: Untagged
+  m_IsActive: 1
+--- !u!4 &910111
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 910110}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: -0.0013975, y: -0.1239082, z: 0}
+  m_LocalScale: {x: 0.0931641, y: 0.0931641, z: 0.0931641}
+  m_Children: []
+  m_Father: {fileID: 910101}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!212 &910112
+SpriteRenderer:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 910110}
+  m_Enabled: 1
+  m_Materials:
+  - {fileID: 10754, guid: 0000000000000000f000000000000000, type: 0}
+  m_SortingLayerID: 0
+  m_SortingLayer: 0
+  m_SortingOrder: 4
+  m_Sprite: {fileID: 21300000, guid: 51caf9d2541f442981b8075ff409ef60, type: 3}
+  m_Color: {r: 1, g: 1, b: 1, a: 1}
+  m_Size: {x: 1, y: 1}
+  m_WasSpriteAssigned: 1
+--- !u!1 &910120
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 910121}
+  m_Layer: 0
+  m_Name: Shield Elbow
+  m_TagString: Untagged
+  m_IsActive: 1
+--- !u!4 &910121
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 910120}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0.0436194, w: 0.9990482}
+  m_LocalPosition: {x: -0.0055898, y: -0.2888086, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children:
+  - {fileID: 910131}
+  m_Father: {fileID: 910101}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 5}
+--- !u!1 &910130
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 910131}
+  - component: {fileID: 910132}
+  m_Layer: 0
+  m_Name: Shield Forearm
+  m_TagString: Untagged
+  m_IsActive: 1
+--- !u!4 &910131
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 910130}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0.1689375, y: -0.1175938, z: 0}
+  m_LocalScale: {x: 0.1104167, y: 0.1104167, z: 0.1104167}
+  m_Children: []
+  m_Father: {fileID: 910121}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!212 &910132
+SpriteRenderer:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 910130}
+  m_Enabled: 1
+  m_Materials:
+  - {fileID: 10754, guid: 0000000000000000f000000000000000, type: 0}
+  m_SortingLayerID: 0
+  m_SortingLayer: 0
+  m_SortingOrder: 8
+  m_Sprite: {fileID: 21300000, guid: 6d7e403946564231b6f6d2073887788a, type: 3}
   m_Color: {r: 1, g: 1, b: 1, a: 1}
   m_Size: {x: 1, y: 1}
   m_WasSpriteAssigned: 1

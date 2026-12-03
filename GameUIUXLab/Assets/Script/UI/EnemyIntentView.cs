@@ -4,21 +4,23 @@ using UnityEngine.UI;
 
 internal sealed class EnemyIntentView
 {
-    private const float BadgeWidth = 208;
-    private const float BadgeHeight = 74;
-    private const float DebuffRowHeight = 40;
-    private static readonly Color PanelColor = new Color(.06f, .13f, .15f, .96f);
-    private static readonly Color TextColor = new Color(.98f, .92f, .81f);
+    private const float BadgeWidth = 192;
+    private const float BadgeHeight = 28;
+    private const float DebuffRowHeight = 30;
+    private static readonly Color32 AttackIconColor = new(255, 96, 92, 255);
+    private static readonly Color32 AttackDamageColor = new(255, 241, 221, 255);
+    private static readonly Color32 NameColor = new(232, 221, 202, 255);
+    private static readonly Color32 TextOutlineColor = new(26, 17, 16, 255);
 
     private readonly RectTransform parent;
     private readonly RectTransform badge;
-    private readonly Image trim;
     private readonly EnemyIntentIcon icon;
     private readonly TMP_Text enemyName;
     private readonly TMP_Text actionText;
     private readonly TMP_Text activeDebuffs;
     private Enemy enemy;
-    private Renderer model;
+    private RectTransform healthBar;
+    private Vector3 intentAnchor;
     private (EnemyActionType Type, DebuffType Debuff, int Amount, int Hits)? displayedAction;
     private (int Vulnerable, int Weak, int Frail) displayedDebuffs;
     private bool HasIntent => enemy != null && enemy.Status != null && !enemy.Status.IsDead && enemy.Intent != null;
@@ -26,21 +28,23 @@ internal sealed class EnemyIntentView
     public EnemyIntentView(RectTransform parent, TMP_Text fontTemplate)
     {
         this.parent = parent;
-        var panel = new GameObject("EnemyIntent", typeof(RectTransform), typeof(Image)).GetComponent<Image>();
-        badge = panel.rectTransform;
+        badge = new GameObject("EnemyIntent", typeof(RectTransform)).GetComponent<RectTransform>();
         badge.SetParent(parent, false);
         badge.anchorMin = badge.anchorMax = parent.pivot;
         badge.pivot = new Vector2(.5f, 0);
         badge.sizeDelta = new Vector2(BadgeWidth, BadgeHeight);
-        panel.color = PanelColor;
-        panel.raycastTarget = false;
-        trim = Add<Image>("Trim", new Vector2(0, -2), new Vector2(200, 3));
-        Add<Image>("Divider", new Vector2(0, -42), new Vector2(182, 1)).color = new Color(.3f, .4f, .4f);
-        icon = Add<EnemyIntentIcon>("ActionIcon", new Vector2(-76, -21), new Vector2(30, 30));
-        actionText = Label("Action", fontTemplate, 23, new Vector2(16, -21), new Vector2(152, 33));
-        enemyName = Label("EnemyName", fontTemplate, 21, new Vector2(0, -58), new Vector2(192, 26));
-        enemyName.color = TextColor;
-        activeDebuffs = Label("ActiveDebuffs", fontTemplate, 17, new Vector2(0, -92), new Vector2(192, 36));
+        icon = Add<EnemyIntentIcon>("ActionIcon", Vector2.zero, new Vector2(24, 24));
+        actionText = Label("Action", fontTemplate, 20, Vector2.zero, new Vector2(156, 26));
+        actionText.alignment = TextAlignmentOptions.MidlineLeft;
+        ApplyOutline(actionText);
+        enemyName = Label("EnemyName", fontTemplate, 15, Vector2.zero, new Vector2(144, 18));
+        RectTransform nameRect = enemyName.rectTransform;
+        nameRect.SetParent(parent, false);
+        nameRect.anchorMin = nameRect.anchorMax = parent.pivot;
+        nameRect.pivot = new Vector2(.5f, 0);
+        enemyName.color = NameColor;
+        ApplyOutline(enemyName);
+        activeDebuffs = Label("ActiveDebuffs", fontTemplate, 16, new Vector2(0, -43), new Vector2(192, 30));
         activeDebuffs.color = new Color(1f, .80f, .53f);
         activeDebuffs.textWrappingMode = TextWrappingModes.Normal;
         activeDebuffs.gameObject.SetActive(false);
@@ -74,7 +78,19 @@ internal sealed class EnemyIntentView
         if (enemy != null) enemy.SetHealthBarDebuffVisibility(true);
         enemy = target;
         if (enemy != null) enemy.SetHealthBarDebuffVisibility(false);
-        model = enemy != null ? enemy.GetComponentInChildren<Renderer>() : null;
+        healthBar = enemy != null ? enemy.HealthBarRect : null;
+        if (enemy == null) return;
+
+        // Capture the resting sprite position so actions do not move the intent label.
+        Renderer model = enemy.GetComponentInChildren<SpriteRenderer>();
+        if (model == null) model = enemy.GetComponentInChildren<MeshRenderer>();
+        Vector3 top = enemy.transform.position + Vector3.up;
+        if (model != null)
+        {
+            Bounds bounds = model.bounds;
+            top.y = bounds.max.y;
+        }
+        intentAnchor = enemy.transform.InverseTransformPoint(top);
     }
 
     private void RefreshAction(EnemyAction action, EnemyStatus status, PlayerStatus player)
@@ -97,11 +113,20 @@ internal sealed class EnemyIntentView
             EnemyActionType.Block => ($"방어 {next.Amount}", new Color(.51f, .83f, 1f)),
             EnemyActionType.Strength => ($"힘 +{next.Amount}", new Color(1f, .83f, .43f)),
             EnemyActionType.Debuff => ($"{DebuffNames.Get(next.Debuff)} {next.Amount}턴 부여", new Color(.86f, .69f, 1f)),
-            _ => (next.Hits > 1 ? $"공격 {next.Amount} × {next.Hits}" : $"공격 {next.Amount}", new Color(1f, .59f, .47f))
+            _ => (next.Hits > 1 ? $"{next.Amount} × {next.Hits}" : $"{next.Amount}", (Color)AttackIconColor)
         };
         actionText.text = label;
-        trim.color = icon.color = actionText.color = accent;
+        icon.color = accent;
+        actionText.color = next.Type == EnemyActionType.Attack ? (Color)AttackDamageColor : accent;
         icon.SetKind(next.Type);
+
+        const float iconWidth = 24;
+        const float gap = 4;
+        float textWidth = Mathf.Clamp(actionText.GetPreferredValues(label).x + 3, 16, 156);
+        float left = -(iconWidth + gap + textWidth) * .5f;
+        icon.rectTransform.anchoredPosition = new Vector2(left + iconWidth * .5f, -14);
+        actionText.rectTransform.sizeDelta = new Vector2(textWidth, 26);
+        actionText.rectTransform.anchoredPosition = new Vector2(left + iconWidth + gap + textWidth * .5f, -14);
     }
 
     private void RefreshDebuffs(EnemyStatus status)
@@ -123,32 +148,46 @@ internal sealed class EnemyIntentView
             return;
         }
 
-        Vector3 head = enemy.transform.position + Vector3.up;
-        if (model != null)
+        Vector3 head = enemy.transform.TransformPoint(intentAnchor);
+        bool showIntent = TryProject(head, battleCamera, uiCamera, out Vector2 intentPoint);
+        if (showIntent)
         {
-            Bounds bounds = model.bounds;
-            head = new Vector3(bounds.center.x, bounds.max.y, bounds.center.z);
+            Rect area = parent.rect;
+            float width = activeDebuffs.gameObject.activeSelf ? BadgeWidth : actionText.rectTransform.rect.width + 28;
+            float horizontalRoom = Mathf.Max(0, (area.width - width) * .5f - 6);
+            intentPoint.x = Mathf.Clamp(intentPoint.x, area.center.x - horizontalRoom, area.center.x + horizontalRoom);
+            intentPoint.y += 6;
+            if (badge.anchoredPosition != intentPoint) badge.anchoredPosition = intentPoint;
         }
+        if (badge.gameObject.activeSelf != showIntent) badge.gameObject.SetActive(showIntent);
 
-        Vector3 screenPoint = battleCamera.WorldToScreenPoint(head);
-        Rect area = parent.rect;
-        if (screenPoint.z <= 0 || !RectTransformUtility.ScreenPointToLocalPointInRectangle(
-            parent, screenPoint, uiCamera, out Vector2 point) || !area.Contains(point))
+        bool showName = false;
+        if (healthBar != null && healthBar.gameObject.activeInHierarchy)
         {
-            Hide();
-            return;
+            Rect rect = healthBar.rect;
+            Vector3 barTop = healthBar.TransformPoint(new Vector3(rect.center.x, rect.yMax));
+            showName = TryProject(barTop, battleCamera, uiCamera, out Vector2 namePoint);
+            if (showName)
+            {
+                namePoint.y += 2;
+                if (enemyName.rectTransform.anchoredPosition != namePoint)
+                    enemyName.rectTransform.anchoredPosition = namePoint;
+            }
         }
+        if (enemyName.gameObject.activeSelf != showName) enemyName.gameObject.SetActive(showName);
+    }
 
-        float horizontalRoom = Mathf.Max(0, (area.width - BadgeWidth) * .5f - 6);
-        point.x = Mathf.Clamp(point.x, area.center.x - horizontalRoom, area.center.x + horizontalRoom);
-        point.y = Mathf.Min(point.y + 12, area.yMax - badge.rect.height - 6);
-        if (badge.anchoredPosition != point) badge.anchoredPosition = point;
-        if (!badge.gameObject.activeSelf) badge.gameObject.SetActive(true);
+    private bool TryProject(Vector3 worldPoint, Camera battleCamera, Camera uiCamera, out Vector2 point)
+    {
+        Vector3 screenPoint = battleCamera.WorldToScreenPoint(worldPoint);
+        return RectTransformUtility.ScreenPointToLocalPointInRectangle(parent, screenPoint, uiCamera, out point)
+            && screenPoint.z > 0 && parent.rect.Contains(point);
     }
 
     public void Hide()
     {
         if (badge.gameObject.activeSelf) badge.gameObject.SetActive(false);
+        if (enemyName.gameObject.activeSelf) enemyName.gameObject.SetActive(false);
     }
 
     private T Add<T>(string name, Vector2 position, Vector2 size) where T : Graphic
@@ -163,6 +202,13 @@ internal sealed class EnemyIntentView
         return graphic;
     }
 
+    private static void ApplyOutline(TMP_Text text)
+    {
+        text.outlineColor = TextOutlineColor;
+        text.outlineWidth = .16f;
+        text.extraPadding = true;
+    }
+
     private TMP_Text Label(string name, TMP_Text fontTemplate, float fontSize, Vector2 position, Vector2 size)
     {
         var text = Add<TextMeshProUGUI>(name, position, size);
@@ -173,7 +219,7 @@ internal sealed class EnemyIntentView
         }
         text.enableAutoSizing = true;
         text.fontSize = text.fontSizeMax = fontSize;
-        text.fontSizeMin = 14;
+        text.fontSizeMin = 12;
         text.alignment = TextAlignmentOptions.Center;
         text.textWrappingMode = TextWrappingModes.NoWrap;
         text.overflowMode = TextOverflowModes.Ellipsis;

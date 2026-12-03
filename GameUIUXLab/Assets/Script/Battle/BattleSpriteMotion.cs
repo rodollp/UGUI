@@ -4,7 +4,7 @@ using UnityEngine;
 internal sealed class BattleSpriteMotion : MonoBehaviour
 {
     private const float HitDuration = .21f;
-    private const float GuardDuration = .24f;
+    private const float GuardDuration = .34f;
     private const float DebuffCastDuration = .42f;
     [SerializeField] private SpriteRenderer spriteRenderer;
     [SerializeField] private float direction = 1f;
@@ -14,6 +14,12 @@ internal sealed class BattleSpriteMotion : MonoBehaviour
     [SerializeField] private float breathingSpeed = 2f;
     [SerializeField] private float breathingHeight = .009f;
     [SerializeField] private DeathPose[] deathPoses;
+    [SerializeField] private ArmJoints attackArm;
+    [SerializeField] private Vector2 attackWindupAngles;
+    [SerializeField] private Vector2 attackStrikeAngles;
+    [SerializeField] private ArmJoints shieldArm;
+    [SerializeField] private Vector2 guardAngles;
+    private SpriteRenderer[] artLayers;
     private CreatureStatus status;
     private Vector3 basePosition;
     private float attackTime;
@@ -22,6 +28,14 @@ internal sealed class BattleSpriteMotion : MonoBehaviour
     private float debuffCastTime;
     private bool blocked;
     private bool falling;
+
+    [System.Serializable]
+    private struct ArmJoints
+    {
+        public Transform Shoulder;
+        public Transform Elbow;
+        public Vector2 RestAngles;
+    }
 
     [System.Serializable]
     private struct DeathPose
@@ -33,7 +47,11 @@ internal sealed class BattleSpriteMotion : MonoBehaviour
         [Range(0f, 1f)] public float Opacity;
     }
 
-    private void Awake() => basePosition = transform.localPosition;
+    private void Awake()
+    {
+        basePosition = transform.localPosition;
+        artLayers = GetComponentsInChildren<SpriteRenderer>();
+    }
 
     internal void Bind(CreatureStatus nextStatus)
     {
@@ -91,12 +109,50 @@ internal sealed class BattleSpriteMotion : MonoBehaviour
         transform.localScale = new Vector3(1f + .003f * expansion, 1f + breathingHeight * expansion - .07f * guard - .5f * windup, 1f);
         transform.localRotation = Quaternion.Euler(0, 0, Mathf.Sin(phase * .5f) * .22f * idleWeight + direction * 8f * castWeight);
         Color hitColor = blocked ? new Color(.60f, .84f, 1f) : new Color(1f, .52f, .47f);
-        spriteRenderer.color = Color.Lerp(Color.white, hitColor, hitTime / HitDuration);
+        SetArtColor(Color.Lerp(Color.white, hitColor, hitTime / HitDuration));
+
+        if (attackArm.Shoulder != null)
+            SetArmPose(attackArm, GetSwingAngles(attackProgress));
+        if (shieldArm.Shoulder != null)
+        {
+            float guardProgress = 1f - guardTime / GuardDuration;
+            float raise = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0f, .28f, guardProgress));
+            float lower = Mathf.SmoothStep(1f, 0f, Mathf.InverseLerp(.55f, 1f, guardProgress));
+            SetArmPose(shieldArm, guardAngles * (raise * lower));
+        }
         attackTime = Mathf.Max(0, attackTime - Time.deltaTime);
         hitTime = Mathf.Max(0, hitTime - Time.deltaTime);
         guardTime = Mathf.Max(0, guardTime - Time.deltaTime);
         debuffCastTime = Mathf.Max(0, debuffCastTime - Time.deltaTime);
     }
+
+    private Vector2 GetSwingAngles(float progress)
+    {
+        const float windupEnd = .26f;
+        const float strikeEnd = .49f;
+        if (progress < windupEnd)
+            return Vector2.Lerp(Vector2.zero, attackWindupAngles, Mathf.SmoothStep(0f, 1f, progress / windupEnd));
+        if (progress < strikeEnd)
+            return Vector2.Lerp(attackWindupAngles, attackStrikeAngles,
+                Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(windupEnd, strikeEnd, progress)));
+        return Vector2.Lerp(attackStrikeAngles, Vector2.zero,
+            Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(strikeEnd, 1f, progress)));
+    }
+
+    private static void SetArmPose(ArmJoints arm, Vector2 angles)
+    {
+        if (arm.Shoulder != null) arm.Shoulder.localRotation = Quaternion.Euler(0f, 0f, arm.RestAngles.x + angles.x);
+        if (arm.Elbow != null) arm.Elbow.localRotation = Quaternion.Euler(0f, 0f, arm.RestAngles.y + angles.y);
+    }
+
+    private void SetArtColor(Color color)
+    {
+        if (artLayers == null) return;
+        foreach (SpriteRenderer layer in artLayers)
+            if (layer != null) layer.color = color;
+    }
+
+    private void SetArtOpacity(float opacity) => SetArtColor(new Color(1f, 1f, 1f, opacity));
 
     internal IEnumerator PlayDeath(bool fade)
     {
@@ -104,7 +160,7 @@ internal sealed class BattleSpriteMotion : MonoBehaviour
         transform.localScale = Vector3.one;
         if (deathPoses == null || deathPoses.Length == 0)
         {
-            yield return AnimateFall(transform, direction, fade ? spriteRenderer : null);
+            yield return AnimateFall(transform, direction, fade ? SetArtOpacity : null);
             yield break;
         }
 
@@ -138,10 +194,10 @@ internal sealed class BattleSpriteMotion : MonoBehaviour
         transform.localPosition = position;
         transform.localRotation = Quaternion.Euler(0f, 0f, angle);
         transform.localScale = new Vector3(1f, height, 1f);
-        if (spriteRenderer != null) spriteRenderer.color = new Color(1f, 1f, 1f, opacity);
+        SetArtOpacity(opacity);
     }
 
-    internal static IEnumerator AnimateFall(Transform body, float facing, SpriteRenderer fadeSprite = null)
+    internal static IEnumerator AnimateFall(Transform body, float facing, System.Action<float> setOpacity = null)
     {
         const float duration = .46f;
         Vector3 start = body.localPosition;
@@ -152,15 +208,14 @@ internal sealed class BattleSpriteMotion : MonoBehaviour
             float fall = Mathf.SmoothStep(0f, 1f, progress);
             body.localPosition = start + new Vector3(-facing * .28f * fall, -.12f * fall, 0f);
             body.localRotation = rotation * Quaternion.Euler(0, 0, facing * 82f * fall);
-            if (fadeSprite != null)
-                fadeSprite.color = new Color(1, 1, 1, 1 - Mathf.InverseLerp(.52f, 1f, progress));
+            setOpacity?.Invoke(1f - Mathf.InverseLerp(.52f, 1f, progress));
             yield return null;
         }
 
         if (body == null) yield break;
         body.localPosition = start + new Vector3(-facing * .28f, -.12f, 0f);
         body.localRotation = rotation * Quaternion.Euler(0, 0, facing * 82f);
-        if (fadeSprite != null) fadeSprite.color = Color.clear;
+        setOpacity?.Invoke(0f);
     }
 
     private void ResetPose()
@@ -170,7 +225,9 @@ internal sealed class BattleSpriteMotion : MonoBehaviour
         transform.localPosition = basePosition;
         transform.localScale = Vector3.one;
         transform.localRotation = Quaternion.identity;
-        if (spriteRenderer != null) spriteRenderer.color = Color.white;
+        SetArmPose(attackArm, Vector2.zero);
+        SetArmPose(shieldArm, Vector2.zero);
+        SetArtColor(Color.white);
     }
 
     private void OnDisable() => ResetPose();

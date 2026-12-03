@@ -295,6 +295,14 @@ public static class BattleValidation
         TMP_Text enemyDebuffs = intentRoot.GetComponentsInChildren<TMP_Text>(true).Single(t => t.name == "ActiveDebuffs");
         Expect(enemyDebuffs.gameObject.activeSelf && enemyDebuffs.text == "취약 2턴 · 약화 2턴 · 손상 2턴",
             "Enemy badge shows all active debuffs with remaining turns");
+        TMP_Text attackLabel = enemyDebuffs.transform.parent.Find("Action").GetComponent<TMP_Text>();
+        EnemyIntentIcon attackIcon = enemyDebuffs.transform.parent.Find("ActionIcon").GetComponent<EnemyIntentIcon>();
+        TMP_Text enemyName = intentRoot.Find("EnemyName").GetComponent<TMP_Text>();
+        Expect(attackLabel.text == "6" && ((Color32)attackIcon.color).Equals(new Color32(255, 96, 92, 255))
+            && ((Color32)attackLabel.color).Equals(new Color32(255, 241, 221, 255)) && attackLabel.outlineWidth > 0f,
+            "Attack intent shows a red icon and outlined ivory damage only");
+        Expect(enemyName.text == target.Data.EnemyName && enemyName.fontSizeMax <= 15f && enemyName.outlineWidth > 0f,
+            "Enemy name uses its own compact label");
         var worldEnemyDebuffs = target.GetComponentsInChildren<TMP_Text>(true).Single(t => t.name == "DebuffText");
         Expect(!worldEnemyDebuffs.gameObject.activeSelf, "Enemy health bar does not duplicate the badge's active effects");
         if (SystemInfo.graphicsDeviceType != UnityEngine.Rendering.GraphicsDeviceType.Null)
