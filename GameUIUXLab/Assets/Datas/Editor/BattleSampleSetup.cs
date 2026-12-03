@@ -25,6 +25,9 @@ public static class BattleSampleSetup
         Enemy prefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/Enemy/Normal.prefab")
             .GetComponent<Enemy>();
 
+        Enemy goblinPrefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/Enemy/Goblin.prefab")
+            .GetComponent<Enemy>();
+
         // 이전에 직접 배치되어 있던 적은 전투 조합에서 생성하도록 교체합니다.
         Player player = Find<Player>();
         Camera camera = Camera.main;
@@ -44,9 +47,9 @@ public static class BattleSampleSetup
             Action(EnemyActionType.Strength, 2), Action(EnemyActionType.Attack, 5, 2),
             Action(EnemyActionType.Block, 10), Action(EnemyActionType.Attack, 12));
         EncounterData solo = Encounter("GoblinEncounter", "고블린 정찰병",
-            Entry(prefab, goblin, origin));
+            Entry(goblinPrefab, goblin, origin));
         EncounterData pair = Encounter("PairEncounter", "고블린과 수호병",
-            Entry(prefab, goblin, origin - spacing),
+            Entry(goblinPrefab, goblin, origin - spacing),
             Entry(prefab, guard, origin + spacing));
         EncounterData final = Encounter("BossEncounter", "우두머리",
             Entry(prefab, boss, origin));

@@ -103,8 +103,7 @@ public class BattleManager : MonoBehaviour
         playerStatus.OnStatusChanged += NotifyChanged;
         playerStatus.OnEnergyChanged += NotifyChanged;
         player.Initialize(playerStatus);
-        if (playerMotion == null && Resources.Load<Sprite>(BattleArtPath + "Warrior") is Sprite sprite)
-            playerMotion = BattleSpriteMotion.Attach(player.transform, sprite, 2.65f, 1f);
+        playerMotion = player.GetComponentInChildren<BattleSpriteMotion>();
         if (playerMotion != null) playerMotion.Bind(playerStatus);
     }
 
@@ -116,16 +115,8 @@ public class BattleManager : MonoBehaviour
             enemy.transform.localPosition = entry.LocalPosition;
             enemy.Initialize(entry.Data);
             enemy.name = entry.Data.EnemyName;
-            if (entry.Data.EnemyName == "고블린" && Resources.Load<Sprite>(BattleArtPath + "Goblin") is Sprite sprite)
-            {
-                BattleSpriteMotion.Attach(enemy.transform, sprite, 1.95f, -1f).Bind(enemy.Status);
-                if (enemy.TryGetComponent(out CapsuleCollider targetArea))
-                {
-                    targetArea.center = new Vector3(0, .48f, 0);
-                    targetArea.radius = .68f;
-                    targetArea.height = 1.95f;
-                }
-            }
+            if (enemy.GetComponentInChildren<BattleSpriteMotion>() is BattleSpriteMotion motion)
+                motion.Bind(enemy.Status);
             enemy.LogPatternSource();
             enemies.Add(enemy);
             enemy.Status.OnDead += HandleEnemyDead;

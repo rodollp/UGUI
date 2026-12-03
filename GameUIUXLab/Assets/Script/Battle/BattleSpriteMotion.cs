@@ -3,46 +3,34 @@ using UnityEngine;
 
 internal sealed class BattleSpriteMotion : MonoBehaviour
 {
-    private const float AttackDuration = .26f;
     private const float HitDuration = .21f;
-    private SpriteRenderer spriteRenderer;
+    private const float GuardDuration = .24f;
+    private const float DebuffCastDuration = .42f;
+    [SerializeField] private SpriteRenderer spriteRenderer;
+    [SerializeField] private float direction = 1f;
+    [SerializeField, Min(.05f)] private float attackDuration = .26f;
+    [SerializeField] private float lungeDistance = .42f;
+    [SerializeField] private float windupDistance;
+    [SerializeField] private float breathingSpeed = 2f;
+    [SerializeField] private float breathingHeight = .009f;
     private CreatureStatus status;
     private Vector3 basePosition;
-    private float direction;
     private float attackTime;
     private float hitTime;
+    private float guardTime;
+    private float debuffCastTime;
     private bool blocked;
     private bool falling;
 
-    internal static BattleSpriteMotion Attach(Transform owner, Sprite sprite, float height, float direction)
-    {
-        // Anchor breathing at the feet, so scaling the pose does not move it off the floor.
-        var groundPivot = new GameObject("Battle Sprite Pivot").transform;
-        groundPivot.SetParent(owner, false);
-        groundPivot.localPosition = new Vector3(0, -.48f, -.05f);
-
-        var renderer = new GameObject("Battle Sprite", typeof(SpriteRenderer)).GetComponent<SpriteRenderer>();
-        renderer.transform.SetParent(groundPivot, false);
-        renderer.sprite = sprite;
-        renderer.sortingOrder = 5;
-
-        float scale = height / sprite.bounds.size.y;
-        renderer.transform.localScale = Vector3.one * scale;
-        renderer.transform.localPosition = Vector3.up * (-sprite.bounds.min.y * scale);
-
-        var motion = groundPivot.gameObject.AddComponent<BattleSpriteMotion>();
-        motion.spriteRenderer = renderer;
-        motion.basePosition = groundPivot.localPosition;
-        motion.direction = direction;
-        if (owner.TryGetComponent(out MeshRenderer previousRenderer)) previousRenderer.enabled = false;
-        return motion;
-    }
+    private void Awake() => basePosition = transform.localPosition;
 
     internal void Bind(CreatureStatus nextStatus)
     {
         if (status != null)
         {
             status.OnAttackStarted -= PlayAttack;
+            status.OnDebuffCastStarted -= PlayDebuffCast;
+            status.OnCardBlockGained -= PlayGuard;
             status.OnDamageReceived -= PlayHit;
         }
 
@@ -50,12 +38,18 @@ internal sealed class BattleSpriteMotion : MonoBehaviour
         if (status != null)
         {
             status.OnAttackStarted += PlayAttack;
+            status.OnDebuffCastStarted += PlayDebuffCast;
+            status.OnCardBlockGained += PlayGuard;
             status.OnDamageReceived += PlayHit;
         }
         ResetPose();
     }
 
-    private void PlayAttack() => attackTime = AttackDuration;
+    private void PlayAttack() => attackTime = attackDuration;
+
+    private void PlayDebuffCast() => debuffCastTime = DebuffCastDuration;
+
+    private void PlayGuard() => guardTime = GuardDuration;
 
     private void PlayHit(bool fullyBlocked)
     {
@@ -65,23 +59,32 @@ internal sealed class BattleSpriteMotion : MonoBehaviour
 
     private void LateUpdate()
     {
-        if (falling) return;
-        float attackProgress = 1 - attackTime / AttackDuration;
+        if (falling || status == null || spriteRenderer == null) return;
+        float attackProgress = 1 - attackTime / attackDuration;
         float hitProgress = 1 - hitTime / HitDuration;
-        float lunge = Mathf.Sin(attackProgress * Mathf.PI) * .52f;
+        float windupEnd = windupDistance > 0f ? .28f : 0f;
+        float windup = attackProgress < windupEnd
+            ? Mathf.SmoothStep(0f, windupDistance, attackProgress / windupEnd)
+            : Mathf.SmoothStep(windupDistance, 0f, Mathf.InverseLerp(windupEnd, .45f, attackProgress));
+        float lunge = Mathf.Sin(Mathf.InverseLerp(windupEnd, 1f, attackProgress) * Mathf.PI) * lungeDistance;
+        float guard = Mathf.Sin((1f - guardTime / GuardDuration) * Mathf.PI);
         float recoil = Mathf.Sin(hitProgress * Mathf.PI) * (blocked ? .11f : .24f);
-        transform.localPosition = basePosition + Vector3.right * (direction * (lunge - recoil));
+        float castWeight = debuffCastTime > 0f ? Mathf.Sin(debuffCastTime / DebuffCastDuration * Mathf.PI) : 0f;
+        transform.localPosition = basePosition + new Vector3(direction * (lunge - windup - recoil), .20f * castWeight, 0f);
 
-        float phase = Time.time * (direction > 0 ? 2f : 2.65f) + direction;
+        float phase = Time.time * breathingSpeed + direction;
         float breathing = .5f - .5f * Mathf.Cos(phase);
-        float idleWeight = 1f - Mathf.Clamp01(attackTime / AttackDuration + hitTime / HitDuration);
+        float idleWeight = 1f - Mathf.Clamp01(attackTime / attackDuration + hitTime / HitDuration
+            + guardTime / GuardDuration + debuffCastTime / DebuffCastDuration);
         float expansion = breathing * idleWeight;
-        transform.localScale = new Vector3(1f + .003f * expansion, 1f + .009f * expansion, 1f);
-        transform.localRotation = Quaternion.Euler(0, 0, Mathf.Sin(phase * .5f) * .22f * idleWeight);
+        transform.localScale = new Vector3(1f + .003f * expansion, 1f + breathingHeight * expansion - .07f * guard - .5f * windup, 1f);
+        transform.localRotation = Quaternion.Euler(0, 0, Mathf.Sin(phase * .5f) * .22f * idleWeight + direction * 8f * castWeight);
         Color hitColor = blocked ? new Color(.60f, .84f, 1f) : new Color(1f, .52f, .47f);
         spriteRenderer.color = Color.Lerp(Color.white, hitColor, hitTime / HitDuration);
         attackTime = Mathf.Max(0, attackTime - Time.deltaTime);
         hitTime = Mathf.Max(0, hitTime - Time.deltaTime);
+        guardTime = Mathf.Max(0, guardTime - Time.deltaTime);
+        debuffCastTime = Mathf.Max(0, debuffCastTime - Time.deltaTime);
     }
 
     internal IEnumerator PlayDeath(bool fade)
@@ -116,7 +119,7 @@ internal sealed class BattleSpriteMotion : MonoBehaviour
     private void ResetPose()
     {
         falling = false;
-        attackTime = hitTime = 0;
+        attackTime = hitTime = guardTime = debuffCastTime = 0;
         transform.localPosition = basePosition;
         transform.localScale = Vector3.one;
         transform.localRotation = Quaternion.identity;

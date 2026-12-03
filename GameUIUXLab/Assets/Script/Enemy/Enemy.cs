@@ -80,6 +80,7 @@ public class Enemy : MonoBehaviour
                 Status.AddAttackPower(Math.Max(0, Intent.Amount));
                 break;
             case EnemyActionType.Debuff:
+                Status.NotifyDebuffCastStarted();
                 player.ApplyDebuff(Intent.Debuff, Intent.DebuffTurns, duringEnemyTurn: true);
                 break;
             default:

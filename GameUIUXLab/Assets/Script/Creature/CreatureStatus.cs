@@ -21,9 +21,12 @@ public abstract class CreatureStatus
     public event Action OnStatusChanged;
     public event Action OnDead;
     internal event Action OnAttackStarted;
+    internal event Action OnDebuffCastStarted;
+    internal event Action OnCardBlockGained;
     internal event Action<bool> OnDamageReceived;
 
     internal void NotifyAttackStarted() => OnAttackStarted?.Invoke();
+    internal void NotifyDebuffCastStarted() => OnDebuffCastStarted?.Invoke();
 
     protected void NotifyStatusChanged() => OnStatusChanged?.Invoke();
 
@@ -182,7 +185,12 @@ public abstract class CreatureStatus
         return (int)Math.Min(int.MaxValue, amount);
     }
 
-    public void GainBlockFromCard(int baseBlock) => AddBlock(CalculateCardBlock(baseBlock));
+    public void GainBlockFromCard(int baseBlock)
+    {
+        int previousBlock = CurrentBlock;
+        AddBlock(CalculateCardBlock(baseBlock));
+        if (CurrentBlock > previousBlock) OnCardBlockGained?.Invoke();
+    }
 
     public void Heal(int amount)
     {
