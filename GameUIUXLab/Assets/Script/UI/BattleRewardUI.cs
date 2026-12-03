@@ -123,7 +123,7 @@ public class BattleRewardUI : MonoBehaviour
         shade.transform.SetParent(transform, false);
         shade.transform.SetAsFirstSibling();
         Stretch(shade.rectTransform, 0);
-        shade.color = new Color(.018f, .024f, .043f, .83f);
+        shade.color = DungeonUiPalette.Shade;
         shade.raycastTarget = false;
         backdrop = shade.gameObject;
 
@@ -134,10 +134,10 @@ public class BattleRewardUI : MonoBehaviour
         summary.anchoredPosition = new Vector2(0, 44);
         summary.sizeDelta = new Vector2(500, 0);
         var background = summary.GetComponent<Image>();
-        background.color = new Color(.075f, .11f, .16f, .98f);
+        background.color = DungeonUiPalette.Panel;
         background.raycastTarget = false;
         var border = summary.gameObject.AddComponent<Outline>();
-        border.effectColor = new Color(.60f, .43f, .23f, .9f);
+        border.effectColor = DungeonUiPalette.Copper;
         border.effectDistance = new Vector2(2, -2);
         var layout = summary.GetComponent<VerticalLayoutGroup>();
         layout.padding = new RectOffset(22, 22, 18, 22);
@@ -147,12 +147,12 @@ public class BattleRewardUI : MonoBehaviour
         summary.GetComponent<ContentSizeFitter>().verticalFit = ContentSizeFitter.FitMode.PreferredSize;
 
         var title = AddLabel(summary, "Heading", "보상", 36);
-        title.color = new Color(.96f, .78f, .47f);
+        title.color = DungeonUiPalette.Copper;
         title.alignment = TextAlignmentOptions.Center;
         SetRowHeight(title, 56);
         var divider = new GameObject("Divider", typeof(RectTransform), typeof(Image)).GetComponent<Image>();
         divider.transform.SetParent(summary, false);
-        divider.color = new Color(.60f, .43f, .23f);
+        divider.color = DungeonUiPalette.Copper;
         divider.raycastTarget = false;
         divider.gameObject.AddComponent<LayoutElement>().preferredHeight = 2;
 
@@ -163,7 +163,7 @@ public class BattleRewardUI : MonoBehaviour
             () => battleManager.TryClaimRelicReward());
         relicRewardTooltip = new RelicOfferTooltip((RectTransform)transform, goldText).Attach(relicRewardButton.image);
         cardRewardButton = AddButton(summary, "OpenCardReward", "카드 보상   ›", () => SetCardChoicesOpen(true));
-        cardRewardButton.image.color = new Color(.26f, .37f, .47f);
+        cardRewardButton.image.color = DungeonUiPalette.Button;
         cardRewardButton.gameObject.AddComponent<LayoutElement>().preferredHeight = 54;
 
         if (continueButton != null)
@@ -172,7 +172,7 @@ public class BattleRewardUI : MonoBehaviour
             next.anchorMin = next.anchorMax = new Vector2(1, .5f);
             next.anchoredPosition = new Vector2(-195, -170);
             next.sizeDelta = new Vector2(230, 66);
-            if (continueButton.image != null) continueButton.image.color = new Color(.77f, .52f, .28f);
+            if (continueButton.image != null) continueButton.image.color = DungeonUiPalette.Primary;
             var nextLabel = continueButton.GetComponentInChildren<TMP_Text>(true);
             if (nextLabel != null) nextLabel.fontSize = 36;
         }
@@ -189,7 +189,7 @@ public class BattleRewardUI : MonoBehaviour
     {
         var row = new GameObject(name, typeof(RectTransform), typeof(Image), typeof(LayoutElement)).GetComponent<Image>();
         row.transform.SetParent(summary, false);
-        row.color = new Color(.23f, .34f, .41f);
+        row.color = DungeonUiPalette.Button;
         row.GetComponent<LayoutElement>().preferredHeight = 53;
         label.rectTransform.SetParent(row.transform, false);
         label.alignment = TextAlignmentOptions.MidlineLeft;
@@ -228,7 +228,7 @@ public class BattleRewardUI : MonoBehaviour
         label.rectTransform.SetParent(parent, false);
         label.font = goldText.font;
         label.fontSharedMaterial = goldText.fontSharedMaterial;
-        label.color = new Color(.96f, .91f, .80f);
+        label.color = DungeonUiPalette.Ivory;
         label.fontSize = size;
         label.alignment = TextAlignmentOptions.MidlineLeft;
         label.raycastTarget = false;
@@ -242,7 +242,7 @@ public class BattleRewardUI : MonoBehaviour
         var button = new GameObject(name, typeof(RectTransform), typeof(Image), typeof(Button)).GetComponent<Button>();
         button.transform.SetParent(parent, false);
         var image = button.GetComponent<Image>();
-        image.color = new Color(.27f, .33f, .42f);
+        image.color = DungeonUiPalette.Button;
         button.targetGraphic = image;
         button.onClick.AddListener(click);
         var label = AddLabel(button.transform, "Label", caption, 26);

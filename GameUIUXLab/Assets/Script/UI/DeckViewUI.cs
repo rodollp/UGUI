@@ -36,7 +36,7 @@ public class DeckViewUI : MonoBehaviour
         }
         panel = Rect("DeckOverlay", canvasRoot).gameObject;
         Stretch((RectTransform)panel.transform, Vector2.zero, Vector2.zero);
-        panel.AddComponent<Image>().color = new Color(.035f, .045f, .06f, .99f);
+        panel.AddComponent<Image>().color = DungeonUiPalette.Ink;
         heading = Label(panel.transform, "DeckTitle", "보유 덱");
         Place(heading.rectTransform, new Vector2(.5f, 1), new Vector2(0, -65), new Vector2(1000, 70));
         Button close = MakeButton(panel.transform, "CloseDeck", "닫기 (ESC)", Close);
@@ -119,7 +119,7 @@ public class DeckViewUI : MonoBehaviour
         detailPanel = Rect("CardDetail", panel.transform).gameObject;
         Stretch((RectTransform)detailPanel.transform, Vector2.zero, Vector2.zero);
         var shade = detailPanel.AddComponent<Image>();
-        shade.color = new Color(.025f, .03f, .045f, .97f);
+        shade.color = DungeonUiPalette.Shade;
         var backdrop = detailPanel.AddComponent<Button>();
         backdrop.targetGraphic = shade;
         backdrop.transition = Selectable.Transition.None;
@@ -188,13 +188,13 @@ public class DeckViewUI : MonoBehaviour
         var label = Rect(name, parent).gameObject.AddComponent<TextMeshProUGUI>();
         label.font = textTemplate.font; label.fontSharedMaterial = textTemplate.fontSharedMaterial;
         label.fontSize = 30; label.alignment = TextAlignmentOptions.Center;
-        label.color = new Color(.95f, .9f, .78f); label.raycastTarget = false; label.text = caption;
+        label.color = DungeonUiPalette.Ivory; label.raycastTarget = false; label.text = caption;
         return label;
     }
     private Button MakeButton(Transform parent, string name, string caption, UnityEngine.Events.UnityAction action)
     {
         RectTransform rect = Rect(name, parent);
-        var image = rect.gameObject.AddComponent<Image>(); image.color = new Color(.22f, .25f, .3f);
+        var image = rect.gameObject.AddComponent<Image>(); image.color = DungeonUiPalette.Button;
         var button = rect.gameObject.AddComponent<Button>(); button.targetGraphic = image;
         button.onClick.AddListener(action);
         Stretch(Label(rect, "Label", caption).rectTransform, Vector2.zero, Vector2.zero);

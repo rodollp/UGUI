@@ -4,6 +4,7 @@ public class UIScreenFlowController : MonoBehaviour
 {
     private enum UIScreenState { Title, Play, Pause, Result, Refresh, Map, Event }
     [SerializeField] private GameObject titleScreen;
+    [SerializeField] private TitleMenuView titleMenu;
     [SerializeField] private GameObject playScreen;
     [SerializeField] private GameObject pauseScreen;
     [SerializeField] private GameObject resultScreen;
@@ -119,9 +120,13 @@ public class UIScreenFlowController : MonoBehaviour
     {
         if (battleManager != null) battleManager.AbortBattle();
         SetActiveScreen(UIScreenState.Title);
+        titleMenu?.ShowTitle();
         Time.timeScale = 1;
         runTimer.StopTimer();
     }
+
+    public bool TryBackFromTitleMenu()
+        => currentState == UIScreenState.Title && titleMenu != null && titleMenu.TryBack();
 
     public void ShowPlayScreen()
     {

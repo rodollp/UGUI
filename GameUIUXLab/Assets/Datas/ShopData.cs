@@ -4,6 +4,7 @@ using UnityEngine;
 [CreateAssetMenu(fileName = "Shop", menuName = "Map/Shop")]
 public class ShopData : ScriptableObject
 {
+    public Sprite Illustration;
     [Min(2)] public int CardPrice = 50;
     public CardData[] CardPool;
     public CardData[] ExcludedCards;

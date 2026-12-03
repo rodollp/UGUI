@@ -12,9 +12,12 @@ public class MapEventUI : MonoBehaviour
     [SerializeField] private Button[] choiceButtons;
     [SerializeField] private Button continueButton;
     [SerializeField] private GameObject upgradePanel;
+    [SerializeField] private Image eventIllustration;
+    [SerializeField] private Image shopIllustration;
     private ShopUI shopUI;
     private Button treasureChest;
     private Sprite closedChestSprite, openChestSprite;
+    private Sprite defaultIllustration;
     private Image treasureRelicIcon;
     private RelicTooltipTarget treasureRelicTarget;
     private Coroutine chestAnimation;
@@ -26,6 +29,7 @@ public class MapEventUI : MonoBehaviour
 
     private void Awake()
     {
+        defaultIllustration = eventIllustration != null ? eventIllustration.sprite : null;
         var shopRoot = new GameObject("ShopPanel", typeof(RectTransform));
         shopRoot.transform.SetParent(transform, false);
         shopRoot.SetActive(false);
@@ -58,13 +62,15 @@ public class MapEventUI : MonoBehaviour
         MapEventData data = adventure.CurrentEvent;
         if (upgradePanel != null) upgradePanel.SetActive(adventure.IsChoosingUpgrade);
         shopUI.gameObject.SetActive(adventure.IsShopping);
-        if (adventure.IsShopping) shopUI.transform.SetAsLastSibling();
 
         bool showChest = data != null && adventure.IsTreasureEvent;
-        titleText.gameObject.SetActive(!showChest);
-        descriptionText.gameObject.SetActive(!showChest);
-        statusText.gameObject.SetActive(!showChest);
-        if (data != null && !showChest) RefreshEventText(data);
+        bool showEvent = data != null && !adventure.IsShopping && !adventure.IsChoosingUpgrade;
+        titleText.gameObject.SetActive(showEvent);
+        descriptionText.gameObject.SetActive(showEvent);
+        statusText.gameObject.SetActive(showEvent);
+        RefreshIllustrations(data, showEvent);
+        if (adventure.IsShopping) shopUI.transform.SetAsLastSibling();
+        if (showEvent) RefreshEventText(data);
         bool showChoices = data != null && !adventure.EventResolved
             && !adventure.IsChoosingUpgrade && !adventure.IsShopping;
         RefreshChoices(showChoices && !showChest ? data.Choices : null);
@@ -79,15 +85,34 @@ public class MapEventUI : MonoBehaviour
         treasureRelicIcon.gameObject.SetActive(relic != null);
     }
 
+    private void RefreshIllustrations(MapEventData data, bool showEvent)
+    {
+        if (eventIllustration != null)
+        {
+            eventIllustration.sprite = data != null && data.Illustration != null ? data.Illustration : defaultIllustration;
+            eventIllustration.gameObject.SetActive(showEvent);
+        }
+
+        if (shopIllustration != null)
+        {
+            Sprite artwork = adventure.Run.Map?.ActiveNode?.Shop?.Illustration;
+            if (artwork == null && data != null) artwork = data.Illustration;
+            shopIllustration.sprite = artwork != null ? artwork : defaultIllustration;
+            bool visible = adventure.IsShopping && shopIllustration.sprite != null;
+            shopIllustration.gameObject.SetActive(visible);
+            if (visible) shopIllustration.transform.SetAsLastSibling();
+        }
+    }
+
     private void BuildTreasureChest()
     {
         closedChestSprite = Resources.Load<Sprite>("TreasureChestClosed");
         openChestSprite = Resources.Load<Sprite>("TreasureChestOpen");
-        treasureChest = CreateTreasureButton("TreasureChest", new Vector2(0, -90), new Vector2(368, 256));
+        treasureChest = CreateTreasureButton("TreasureChest", new Vector2(0, -72), new Vector2(368, 256));
         treasureChest.onClick.AddListener(OpenTreasureChest);
         treasureChest.gameObject.SetActive(false);
 
-        Button relicButton = CreateTreasureButton("TreasureRelicIcon", new Vector2(0, -52), new Vector2(72, 72));
+        Button relicButton = CreateTreasureButton("TreasureRelicIcon", new Vector2(0, -30), new Vector2(72, 72));
         relicButton.onClick.AddListener(() => adventure.TryClaimTreasureRelic());
         treasureRelicIcon = relicButton.image;
         treasureRelicTarget = new RelicOfferTooltip((RectTransform)transform, titleText).Attach(treasureRelicIcon);
@@ -177,6 +202,7 @@ public class MapEventUI : MonoBehaviour
 
         goldBurst = new GameObject("TreasureGoldBurst", typeof(RectTransform)).GetComponent<RectTransform>();
         goldBurst.SetParent(transform, false);
+        goldBurst.anchorMin = goldBurst.anchorMax = treasureChest.image.rectTransform.anchorMin;
         coins = new Image[14];
         for (int i = 0; i < coins.Length; i++)
         {
@@ -205,7 +231,8 @@ public class MapEventUI : MonoBehaviour
         image.preserveAspect = true;
         RectTransform rect = image.rectTransform;
         rect.SetParent(transform, false);
-        rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(.5f, .5f);
+        rect.anchorMin = rect.anchorMax = new Vector2(.30f, .53f);
+        rect.pivot = new Vector2(.5f, .5f);
         rect.anchoredPosition = position;
         rect.sizeDelta = size;
 
@@ -238,8 +265,8 @@ public class MapEventUI : MonoBehaviour
             button.interactable = adventure.CanChooseEvent(i);
             TMP_Text label = button.GetComponentInChildren<TMP_Text>(true);
             label.text = choice.Label
-                + (choice.GoldCost > 0 ? $"  [골드 {choice.GoldCost}]" : "")
-                + (choice.HealthCost > 0 ? $"  [체력 {choice.HealthCost}]" : "");
+                + (choice.GoldCost > 0 ? $"  <color=#DFC17D>[골드 {choice.GoldCost}]</color>" : "")
+                + (choice.HealthCost > 0 ? $"  <color=#FF9B88>[체력 {choice.HealthCost}]</color>" : "");
             if (choice.UpgradeCard && !adventure.HasUpgradeableCards)
                 label.text += "  [강화할 카드 없음]";
         }

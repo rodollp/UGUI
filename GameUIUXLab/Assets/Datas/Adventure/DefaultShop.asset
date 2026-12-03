@@ -12,6 +12,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 039b5be7faf3b434a8c558ab1ab0c7c5, type: 3}
   m_Name: DefaultShop
   m_EditorClassIdentifier: Assembly-CSharp::ShopData
+  Illustration: {fileID: 21300000, guid: 45f0b107c6414887aae6130c694842cc, type: 3}
   CardPrice: 50
   CardPool:
   - {fileID: 11400000, guid: f05cd11ccd1818f46b93f1c37a43b3ba, type: 2}

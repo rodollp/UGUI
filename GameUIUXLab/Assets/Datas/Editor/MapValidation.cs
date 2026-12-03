@@ -196,11 +196,33 @@ public static class MapValidation
         config.Events = new[] { paidEvent };
         configObject.FindProperty("mapData").objectReferenceValue = config;
         configObject.ApplyModifiedPropertiesWithoutUndo();
-        Button start = UnityEngine.Object.FindObjectsByType<Button>(FindObjectsInactive.Include, FindObjectsSortMode.None)
-            .Single(b => Enumerable.Range(0, b.onClick.GetPersistentEventCount())
-                .Any(i => b.onClick.GetPersistentMethodName(i) == "BeginRun"));
-        start.onClick.Invoke();
-        Expect(flow.IsMap && run.HasMap && battle.State == BattleState.None, "START opens map before battle");
+        Button MenuButton(string name) => UnityEngine.Object
+            .FindObjectsByType<Button>(FindObjectsInactive.Include, FindObjectsSortMode.None)
+            .Single(button => button.name == name && button.transform.parent?.parent?.name == "FrontEnd");
+        int version = run.RunVersion;
+        MenuButton("SettingsButton").onClick.Invoke();
+        Expect(MenuButton("DisplayMode").gameObject.activeInHierarchy && run.RunVersion == version,
+            "Settings opens without starting a run");
+        Expect(flow.TryBackFromTitleMenu() && MenuButton("Play").gameObject.activeInHierarchy,
+            "Back returns from settings to the title");
+        MenuButton("Play").onClick.Invoke();
+        Expect(MenuButton("NormalMode").gameObject.activeInHierarchy && run.RunVersion == version,
+            "Play opens mode selection without starting a run");
+        Expect(!MenuButton("ComingSoon1").interactable && !MenuButton("ComingSoon2").interactable,
+            "Unfinished modes are disabled");
+        MenuButton("NormalMode").onClick.Invoke();
+        Button confirm = MenuButton("ConfirmCharacter");
+        Expect(confirm.gameObject.activeInHierarchy && run.RunVersion == version,
+            "Normal opens character selection without starting a run");
+        TMP_Text relicEffect = confirm.transform.parent.Find("RelicEffect").GetComponent<TMP_Text>();
+        Expect(relicEffect.text == run.PlayerData.StartingRelic.GetEffectDescription(),
+            "Character selection shows the configured starting relic effect");
+        Expect(flow.TryBackFromTitleMenu() && MenuButton("NormalMode").gameObject.activeInHierarchy,
+            "Back returns from character selection to modes");
+        MenuButton("NormalMode").onClick.Invoke();
+        confirm.onClick.Invoke();
+        Expect(flow.IsMap && run.HasMap && battle.State == BattleState.None && run.RunVersion == version + 1,
+            "Confirming the character starts one run and opens the map");
         foreach (MapNode node in run.Map.Nodes.Where(n => n.Row < run.Map.Rows - 1))
         {
             var rect = NodeButton(node.Id).GetComponent<RectTransform>();
@@ -213,7 +235,7 @@ public static class MapValidation
         Expect(!Find<Player>().gameObject.activeInHierarchy && battle.Enemies.Count == 0, "map hides combat world");
         VerifyShopNode(run, adventure, flow);
         config.Shop = null; // Keep the regular event and battle scenarios focused on their own paths.
-        start.onClick.Invoke();
+        adventure.BeginRun();
         RunMap originalMap = run.Map;
         battle.StartBattle();
         Expect(battle.State == BattleState.None, "battle cannot start without a selected combat node");

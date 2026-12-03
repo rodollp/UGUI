@@ -39,10 +39,13 @@ public class RunMapUI : MonoBehaviour
     {
         public MapNode From, To;
         public readonly List<Image> Marks = new List<Image>();
-        public bool Completed;
+        public PathStyle Style;
     }
+    private enum PathStyle { Planned, Available, Completed }
     private static readonly Color Ink = new Color(.20f,.17f,.14f);
-    private static readonly Color Gold = new Color(.54f,.29f,.08f);
+    private static readonly Color PlannedPath = new Color32(104, 95, 80, 255);
+    private static readonly Color AvailablePath = new Color32(23, 88, 81, 255);
+    private static readonly Color CompletedPath = new Color32(138, 77, 36, 255);
     public bool HasMap => adventure.Run.HasMap;
 
     public bool TryShowPreview(UnityEngine.Events.UnityAction close, string closeLabel)
@@ -80,7 +83,7 @@ public class RunMapUI : MonoBehaviour
 
         goldValue = Instantiate(statusText, transform);
         goldValue.name = "MapGold";
-        goldValue.color = new Color(.98f, .79f, .41f);
+        goldValue.color = CompletedPath;
         goldValue.fontSize = 23;
         goldValue.alignment = TextAlignmentOptions.MidlineLeft;
         goldValue.raycastTarget = false;
@@ -122,7 +125,7 @@ public class RunMapUI : MonoBehaviour
             rect.anchorMin = graphRoot.anchorMin; rect.anchorMax = graphRoot.anchorMax;
             rect.pivot = graphRoot.pivot; rect.anchoredPosition = graphRoot.anchoredPosition;
             rect.sizeDelta = graphRoot.sizeDelta;
-            viewport.GetComponent<Image>().color = new Color(0,0,0,0);
+            viewport.GetComponent<Image>().color = Color.clear;
             graphRoot.SetParent(rect, false);
             graphRoot.anchorMin = graphRoot.anchorMax = graphRoot.pivot = new Vector2(.5f,.5f);
             scroll = viewport.GetComponent<ScrollRect>();
@@ -130,13 +133,11 @@ public class RunMapUI : MonoBehaviour
             scroll.horizontal = false; scroll.vertical = true;
             scroll.movementType = ScrollRect.MovementType.Clamped;
             scroll.scrollSensitivity = 45;
-            var background = GetComponent<Image>();
-            if (background != null) background.color = new Color(.85f,.80f,.68f);
-            titleText.color = statusText.color = Ink;
+
             Transform hint = transform.Find("Hint");
             if (hint != null && hint.TryGetComponent<TMP_Text>(out var hintText))
             {
-                hintText.text = "휠 / 드래그로 지도 이동 · 작은 뿔: 전투 · 큰 뿔: 정예 · ?: 전투 또는 사건 · 모닥불: 휴식 · 가게: 상점";
+                hintText.text = "휠 / 드래그로 지도 이동 · 청록색: 다음 길 · 구리색: 지나온 길";
                 hintText.color = Ink;
                 hintText.enableAutoSizing = true; hintText.fontSizeMin = 15; hintText.fontSizeMax = 23;
             }
@@ -161,11 +162,24 @@ public class RunMapUI : MonoBehaviour
         foreach (NodeView view in nodeViews) UpdateNode(view, run);
         foreach (PathView view in pathViews)
         {
-            bool completedPath = view.From.Completed && view.To.Completed;
-            if (view.Completed == completedPath) continue;
-            view.Completed = completedPath;
+            bool nextPath = view.From == run.Map.LastCompletedNode
+                && (view.To == run.Map.ActiveNode || (!run.PlayerStatus.IsDead && run.Map.CanEnter(view.To.Id)));
+            PathStyle style = view.From.Completed && view.To.Completed ? PathStyle.Completed
+                : nextPath ? PathStyle.Available : PathStyle.Planned;
+            if (view.Style == style) continue;
+            view.Style = style;
+            Color color = style switch
+            {
+                PathStyle.Completed => CompletedPath,
+                PathStyle.Available => AvailablePath,
+                _ => PlannedPath
+            };
             foreach (Image mark in view.Marks)
-                mark.color = completedPath ? Gold : new Color(.35f,.30f,.24f,.45f);
+            {
+                mark.color = color;
+                mark.rectTransform.sizeDelta = style == PathStyle.Planned
+                    ? new Vector2(12, 4) : new Vector2(14, 6);
+            }
         }
 
         int row = run.Map.IsComplete ? run.Map.Rows - 1 : (run.Map.LastCompletedNode?.Row + 1 ?? 0);
@@ -244,7 +258,7 @@ public class RunMapUI : MonoBehaviour
         view.Button.interactable = interactable;
         view.Icon.Kind = view.Node.Type; view.Icon.Unknown = view.Node.IsUnknown && !completed;
         view.Icon.Completed = completed; view.Icon.Available = available;
-        view.Icon.color = available || completed ? Gold : Ink;
+        view.Icon.color = completed ? CompletedPath : available ? AvailablePath : Ink;
         view.Icon.SetVerticesDirty();
     }
 
@@ -262,10 +276,10 @@ public class RunMapUI : MonoBehaviour
             var rect = dash.GetComponent<RectTransform>(); rect.SetParent(graphRoot,false);
             rect.anchorMin = rect.anchorMax = new Vector2(.5f,.5f);
             rect.anchoredPosition = Vector2.Lerp(from,to,(i+.5f)/count);
-            rect.sizeDelta = new Vector2(8,2.5f);
+            rect.sizeDelta = new Vector2(12, 4);
             rect.localRotation = Quaternion.Euler(0,0,Mathf.Atan2(direction.y,direction.x)*Mathf.Rad2Deg);
             var mark = dash.GetComponent<Image>(); mark.raycastTarget = false;
-            mark.color = new Color(.35f,.30f,.24f,.45f);
+            mark.color = PlannedPath;
             view.Marks.Add(mark);
         }
     }

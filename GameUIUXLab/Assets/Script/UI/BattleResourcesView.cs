@@ -8,9 +8,9 @@ internal sealed class BattleResourcesView
     private readonly TMP_Text discardCountText;
     private (int Draw, int Discard) displayedPiles = (-1, -1);
 
-    private static readonly Color PanelColor = new Color(.06f, .13f, .15f, .96f);
-    private static readonly Color Accent = new Color(.94f, .65f, .38f);
-    private static readonly Color TextColor = new Color(.98f, .92f, .81f);
+    private static readonly Color PanelColor = DungeonUiPalette.Panel;
+    private static readonly Color Accent = DungeonUiPalette.Copper;
+    private static readonly Color TextColor = DungeonUiPalette.Ivory;
 
     private static readonly Color ShortfallColor = new Color(1f, .68f, .58f);
     private readonly TMP_Text energyText;

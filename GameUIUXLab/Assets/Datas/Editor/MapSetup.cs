@@ -2,7 +2,6 @@ using System;
 using System.Linq;
 using TMPro;
 using UnityEditor;
-using UnityEditor.Events;
 using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.UI;
@@ -100,6 +99,9 @@ public static class MapSetup
         if (adventure == null) adventure = run.gameObject.AddComponent<AdventureController>();
         Set(adventure, "runManager", run); Set(adventure, "battleManager", battle); Set(adventure, "screenFlow", flow);
         Set(battle, "adventure", adventure);
+        TitleMenuView titleMenu = Find<TitleMenuView>();
+        Set(titleMenu, "adventure", adventure);
+        Set(flow, "titleMenu", titleMenu);
         var runObject = new SerializedObject(run);
         if (runObject.FindProperty("mapData").objectReferenceValue == null)
         {
@@ -120,43 +122,41 @@ public static class MapSetup
         RunMapUI mapUI = map.GetComponent<RunMapUI>();
         if (mapUI == null) mapUI = map.AddComponent<RunMapUI>();
         Set(mapUI, "adventure", adventure);
-        Set(mapUI, "titleText", Label(map.transform, template, "Title", new Vector2(0, 440), new Vector2(1000, 70), 40));
-        Set(mapUI, "statusText", Label(map.transform, template, "Status", new Vector2(0, 365), new Vector2(1200, 50), 26));
-        GameObject graph = Rect(map.transform, "Graph", new Vector2(0, -10), new Vector2(1200, 650));
-        Set(mapUI, "graphRoot", graph.GetComponent<RectTransform>());
-        Button nodeTemplate = Button(map.transform, buttonTemplate, "NodeTemplate", Vector2.zero, new Vector2(120, 52), "전투", 22);
-        nodeTemplate.gameObject.SetActive(false);
-        Set(mapUI, "nodeTemplate", nodeTemplate);
-        Label(map.transform, template, "Hint", new Vector2(0, -400), new Vector2(1200, 50), 23).text =
-            "밝게 표시된 노드를 클릭해 이동하세요 · 연결된 다음 층만 선택할 수 있습니다";
-        Button mapActionTemplate = Button(map.transform, buttonTemplate, "MapActionButtonTemplate",
-            new Vector2(0, -475), new Vector2(260, 60), "", 24);
-        mapActionTemplate.gameObject.SetActive(false);
+        if (map.transform.Find("MapBoard") == null)
+        {
+            Set(mapUI, "titleText", Label(map.transform, template, "Title", new Vector2(0, 440), new Vector2(1000, 70), 40));
+            Set(mapUI, "statusText", Label(map.transform, template, "Status", new Vector2(0, 365), new Vector2(1200, 50), 26));
+            GameObject graph = Rect(map.transform, "Graph", new Vector2(0, -10), new Vector2(1200, 650));
+            Set(mapUI, "graphRoot", graph.GetComponent<RectTransform>());
+            Button nodeTemplate = Button(map.transform, buttonTemplate, "NodeTemplate", Vector2.zero, new Vector2(120, 52), "전투", 22);
+            nodeTemplate.gameObject.SetActive(false);
+            Set(mapUI, "nodeTemplate", nodeTemplate);
+            Label(map.transform, template, "Hint", new Vector2(0, -400), new Vector2(1200, 50), 23).text =
+                "밝게 표시된 노드를 클릭해 이동하세요 · 연결된 다음 층만 선택할 수 있습니다";
+            Button mapActionTemplate = Button(map.transform, buttonTemplate, "MapActionButtonTemplate",
+                new Vector2(0, -475), new Vector2(260, 60), "", 24);
+            mapActionTemplate.gameObject.SetActive(false);
+        }
 
         MapEventUI eventUI = events.GetComponent<MapEventUI>();
         if (eventUI == null) eventUI = events.AddComponent<MapEventUI>();
         Set(eventUI, "adventure", adventure);
-        Set(eventUI, "titleText", Label(events.transform, template, "Title", new Vector2(0, 350), new Vector2(1100, 80), 42));
-        Set(eventUI, "statusText", Label(events.transform, template, "Status", new Vector2(0, 260), new Vector2(1200, 55), 25));
-        Set(eventUI, "descriptionText", Label(events.transform, template, "Description",
-            new Vector2(0, 80), new Vector2(1150, 250), 28));
-        var eventObject = new SerializedObject(eventUI);
-        var choices = eventObject.FindProperty("choiceButtons"); choices.arraySize = 3;
-        for (int i = 0; i < 3; i++)
-            choices.GetArrayElementAtIndex(i).objectReferenceValue = Button(events.transform, buttonTemplate,
-                "Choice" + i, new Vector2(0, -140 - i * 100), new Vector2(1050, 78), "", 26);
-        eventObject.ApplyModifiedPropertiesWithoutUndo();
-        Set(eventUI, "continueButton", Button(events.transform, buttonTemplate, "Continue",
-            new Vector2(0, -330), new Vector2(320, 78), "맵으로", 26));
-
-        foreach (Button button in UnityEngine.Object.FindObjectsByType<Button>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+        if (events.transform.Find("EventArtFrame") == null)
         {
-            bool start = Enumerable.Range(0, button.onClick.GetPersistentEventCount())
-                .Any(i => button.onClick.GetPersistentMethodName(i) == "StartNewRun");
-            if (!start) continue;
-            button.onClick = new Button.ButtonClickedEvent();
-            UnityEventTools.AddPersistentListener(button.onClick, adventure.BeginRun);
+            Set(eventUI, "titleText", Label(events.transform, template, "Title", new Vector2(0, 350), new Vector2(1100, 80), 42));
+            Set(eventUI, "statusText", Label(events.transform, template, "Status", new Vector2(0, 260), new Vector2(1200, 55), 25));
+            Set(eventUI, "descriptionText", Label(events.transform, template, "Description",
+                new Vector2(0, 80), new Vector2(1150, 250), 28));
+            var eventObject = new SerializedObject(eventUI);
+            var choices = eventObject.FindProperty("choiceButtons"); choices.arraySize = 3;
+            for (int i = 0; i < 3; i++)
+                choices.GetArrayElementAtIndex(i).objectReferenceValue = Button(events.transform, buttonTemplate,
+                    "Choice" + i, new Vector2(0, -140 - i * 100), new Vector2(1050, 78), "", 26);
+            eventObject.ApplyModifiedPropertiesWithoutUndo();
+            Set(eventUI, "continueButton", Button(events.transform, buttonTemplate, "Continue",
+                new Vector2(0, -330), new Vector2(320, 78), "맵으로", 26));
         }
+
         map.SetActive(false); events.SetActive(false);
         EditorSceneManager.MarkSceneDirty(scene); EditorSceneManager.SaveScene(scene);
         AssetDatabase.SaveAssets();
@@ -216,6 +216,9 @@ public static class MapSetup
     }
     private static GameObject Screen(Transform parent, string name, Color color)
     {
+        Transform existing = parent.Find(name);
+        if (existing != null) return existing.gameObject;
+
         GameObject go = Rect(parent, name, Vector2.zero, Vector2.zero);
         RectTransform rect = go.GetComponent<RectTransform>();
         rect.anchorMin = Vector2.zero; rect.anchorMax = Vector2.one; rect.offsetMin = rect.offsetMax = Vector2.zero;

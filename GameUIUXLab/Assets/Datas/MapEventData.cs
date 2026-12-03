@@ -22,6 +22,7 @@ public class MapEventChoice
 public class MapEventData : ScriptableObject
 {
     public string Title;
+    public Sprite Illustration;
     [TextArea(3, 8)] public string Description;
     public MapEventChoice[] Choices;
     public BattleRewardData TreasureRelicRewards;

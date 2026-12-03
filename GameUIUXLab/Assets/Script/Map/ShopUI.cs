@@ -35,12 +35,12 @@ public class ShopUI : MonoBehaviour
     public void Initialize(AdventureController controller, CardUI cardTemplate, TMP_Text textTemplate)
     {
         adventure = controller; template = cardTemplate; fontTemplate = textTemplate;
-        gameObject.AddComponent<Image>().color = new Color(.045f, .055f, .07f, 1);
+        gameObject.AddComponent<Image>().color = DungeonUiPalette.Shade;
         Stretch((RectTransform)transform, Vector2.zero, Vector2.zero);
         shopContent = Rect("ShopOffers", transform);
         Place(shopContent, new Vector2(.5f, .5f), Vector2.zero, ShopContentSize);
         FitShopContent();
-        Text(shopContent, "Title", "떠돌이 상점", new Vector2(0, -48), new Vector2(1000, 65), new Vector2(.5f, 1), 38);
+        Text(shopContent, "Title", "떠돌이 상점", new Vector2(0, -48), new Vector2(1000, 65), new Vector2(.5f, 1), 38).color = DungeonUiPalette.Copper;
         wallet = Text(shopContent, "Wallet", "", new Vector2(0, -104), new Vector2(1000, 50), new Vector2(.5f, 1));
         for (int i = 0; i < ShopInventory.CardCount; i++)
         {
@@ -123,7 +123,7 @@ public class ShopUI : MonoBehaviour
             prices[i].text = sold ? "품절" : i == shop.DiscountIndex
                 ? $"50% 할인\n<s>{shop.BasePrice}골드</s> → {shop.Price(i)}골드" : $"{shop.Price(i)}골드";
             prices[i].color = sold ? Color.gray : i == shop.DiscountIndex
-                ? new Color(1, .8f, .35f) : new Color(.95f, .9f, .78f);
+                ? new Color(1, .8f, .35f) : DungeonUiPalette.Ivory;
             offers[i].GetComponent<Button>().interactable = !sold;
         }
         for (int i = 0; i < relicOffers.Length; i++)
@@ -132,7 +132,7 @@ public class ShopUI : MonoBehaviour
             bool available = relic != null && !run.OwnsRelic(relic);
             var label = relicOffers[i].GetComponentInChildren<TMP_Text>();
             label.text = available ? $"{relic.DisplayName}\n{shop.RelicPrice}골드" : "품절";
-            label.color = available ? new Color(.95f, .9f, .78f) : Color.gray;
+            label.color = available ? DungeonUiPalette.Ivory : Color.gray;
             relicOffers[i].interactable = available;
             relicOfferTargets[i].SetRelic(available ? relic : null);
         }
@@ -146,7 +146,7 @@ public class ShopUI : MonoBehaviour
     {
         removalPanel = Rect("RemovePicker", transform).gameObject;
         Stretch((RectTransform)removalPanel.transform, Vector2.zero, Vector2.zero);
-        removalPanel.AddComponent<Image>().color = new Color(.035f, .045f, .06f, 1);
+        removalPanel.AddComponent<Image>().color = DungeonUiPalette.Ink;
         removalHeading = Text(removalPanel.transform, "Title", "", new Vector2(0, -70), new Vector2(1300, 100), new Vector2(.5f, 1));
         RectTransform root = Rect("Scroll", removalPanel.transform);
         Stretch(root, new Vector2(60, 115), new Vector2(-60, -140));
@@ -196,7 +196,7 @@ public class ShopUI : MonoBehaviour
     {
         detailPanel = Rect("ShopCardDetail", transform).gameObject;
         Stretch((RectTransform)detailPanel.transform, Vector2.zero, Vector2.zero);
-        var shade = detailPanel.AddComponent<Image>(); shade.color = new Color(.025f, .03f, .045f, .98f);
+        var shade = detailPanel.AddComponent<Image>(); shade.color = DungeonUiPalette.Shade;
         var backdrop = detailPanel.AddComponent<Button>(); backdrop.targetGraphic = shade;
         backdrop.transition = Selectable.Transition.None; backdrop.onClick.AddListener(CloseDetail);
         RectTransform holder = Rect("EnlargedCard", detailPanel.transform);
@@ -345,13 +345,13 @@ public class ShopUI : MonoBehaviour
         label.font = fontTemplate.font; label.fontSharedMaterial = fontTemplate.fontSharedMaterial;
         label.fontSize = fontSize;
         label.alignment = TextAlignmentOptions.Center; label.raycastTarget = false;
-        label.color = new Color(.95f, .9f, .78f); label.text = caption;
+        label.color = DungeonUiPalette.Ivory; label.text = caption;
         Place(label.rectTransform, anchor ?? new Vector2(.5f, .5f), pos, size); return label;
     }
     private Button Button(Transform parent, string name, string caption, Vector2 pos, UnityEngine.Events.UnityAction action, Vector2 anchor, float width = 300)
     {
         var rect = Rect(name, parent); Place(rect, anchor, pos, new Vector2(width, 70));
-        var image = rect.gameObject.AddComponent<Image>(); image.color = new Color(.22f, .25f, .3f);
+        var image = rect.gameObject.AddComponent<Image>(); image.color = DungeonUiPalette.Button;
         var button = rect.gameObject.AddComponent<Button>(); button.targetGraphic = image; button.onClick.AddListener(action);
         Stretch(Text(rect, "Label", caption, Vector2.zero, Vector2.zero).rectTransform, Vector2.zero, Vector2.zero);
         return button;

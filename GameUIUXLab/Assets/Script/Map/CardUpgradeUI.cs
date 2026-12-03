@@ -71,7 +71,7 @@ public class CardUpgradeUI : MonoBehaviour
         scroll.viewport = viewport; scroll.content = content;
         detailPanel = Rect("UpgradeDetail", transform).gameObject;
         Stretch((RectTransform)detailPanel.transform, Vector2.zero, Vector2.zero);
-        var shade = detailPanel.AddComponent<Image>(); shade.color = new Color(.025f, .03f, .045f, .98f);
+        var shade = detailPanel.AddComponent<Image>(); shade.color = DungeonUiPalette.Shade;
         var backdrop = detailPanel.AddComponent<Button>(); backdrop.targetGraphic = shade;
         backdrop.transition = Selectable.Transition.None; backdrop.onClick.AddListener(CloseDetail);
         RectTransform holder = Rect("EnlargedCard", detailPanel.transform);
@@ -96,7 +96,7 @@ public class CardUpgradeUI : MonoBehaviour
         confirm.transform.SetParent(detailPanel.transform, false);
         Place((RectTransform)confirm.transform, new Vector2(.5f, 0), new Vector2(-160, 60), new Vector2(270, 70));
         var back = Rect("BackToList", detailPanel.transform);
-        var image = back.gameObject.AddComponent<Image>(); image.color = new Color(.22f, .25f, .3f);
+        var image = back.gameObject.AddComponent<Image>(); image.color = DungeonUiPalette.Button;
         var button = back.gameObject.AddComponent<Button>(); button.targetGraphic = image;
         button.onClick.AddListener(CloseDetail);
         Place(back, new Vector2(.5f, 0), new Vector2(160, 60), new Vector2(270, 70));
@@ -173,7 +173,7 @@ public class CardUpgradeUI : MonoBehaviour
         var label = Rect(name, parent).gameObject.AddComponent<TextMeshProUGUI>();
         label.font = prompt.font; label.fontSharedMaterial = prompt.fontSharedMaterial;
         label.fontSize = size; label.alignment = TextAlignmentOptions.Center;
-        label.color = new Color(.95f, .9f, .78f); label.raycastTarget = false; label.text = caption;
+        label.color = DungeonUiPalette.Ivory; label.raycastTarget = false; label.text = caption;
         return label;
     }
     private static RectTransform Rect(string name, Transform parent)
