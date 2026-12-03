@@ -15,6 +15,6 @@ MonoBehaviour:
   EncounterName: "\uC6B0\uB450\uBA38\uB9AC"
   Rewards: {fileID: 11400000, guid: 1c59af429f077d240b10d4e444a3ac29, type: 2}
   Enemies:
-  - Prefab: {fileID: 3854943863630608725, guid: 3ae86a9e228672042b37a99c99652abe, type: 3}
+  - Prefab: {fileID: 3854943863630608725, guid: 2d973bacadaf404c868a58ca873db0da, type: 3}
     Data: {fileID: 11400000, guid: a0b86406590844c488778b70a66ac57e, type: 2}
     LocalPosition: {x: 6.913117, y: -0.15248995, z: -0.35355}

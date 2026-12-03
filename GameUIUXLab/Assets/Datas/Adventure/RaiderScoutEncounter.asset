@@ -14,9 +14,9 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::EncounterData
   EncounterName: "\uCC99\uD6C4\uBCD1\uACFC \uC57D\uD0C8\uC790"
   Enemies:
-  - Prefab: {fileID: 3854943863630608725, guid: 3ae86a9e228672042b37a99c99652abe, type: 3}
+  - Prefab: {fileID: 3854943863630608725, guid: 1b0af5ad2dad47798b7df4f302c94bf0, type: 3}
     Data: {fileID: 11400000, guid: 733abb6070a14fc0c722829e1e09bf70, type: 2}
     LocalPosition: {x: 5.613117, y: -0.15248995, z: -0.35355}
-  - Prefab: {fileID: 3854943863630608725, guid: 3ae86a9e228672042b37a99c99652abe, type: 3}
+  - Prefab: {fileID: 3854943863630608725, guid: 2ac155100a1441bebfff59ee0795ed29, type: 3}
     Data: {fileID: 11400000, guid: 9e44c8a58d4ea37ef2ba16b819906f0d, type: 2}
     LocalPosition: {x: 8.213117, y: -0.15248995, z: -0.35355}

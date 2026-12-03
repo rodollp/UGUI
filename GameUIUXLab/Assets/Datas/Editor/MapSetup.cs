@@ -48,9 +48,11 @@ public static class MapSetup
         BattleRewardData bossRewards = Asset<BattleRewardData>("BossRewards", r => {
             r.MinGold = 35; r.MaxGold = 50; r.CardPool.AddRange(regularRewards.CardPool);
         });
+        Enemy elitePrefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/Enemy/EliteGuard.prefab")
+            .GetComponent<Enemy>();
         EncounterData eliteEncounter = Asset<EncounterData>("EliteEncounter", e => {
             e.EncounterName = "정예 수호병"; e.Rewards = eliteRewards;
-            e.Enemies = new[] { new EnemySpawnEntry { Prefab = boss.Enemies[0].Prefab,
+            e.Enemies = new[] { new EnemySpawnEntry { Prefab = elitePrefab,
                 Data = elite, LocalPosition = boss.Enemies[0].LocalPosition } };
         });
         EncounterData mapBoss = Asset<EncounterData>("MapBossEncounter", e => {

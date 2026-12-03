@@ -296,9 +296,18 @@ public class BattleManager : MonoBehaviour
     private IEnumerator ShowResultAfterDeath(BattleState result)
     {
         yield return new WaitForSeconds(ResultScreenDelay);
-        while (screenFlowController.IsPaused || screenFlowController.IsOverlayOpen) yield return null;
+        while (State == result && (screenFlowController.IsPaused || screenFlowController.IsOverlayOpen
+            || (result == BattleState.Victory && HasPlayingEnemyDeath())))
+            yield return null;
         if (State == result && screenFlowController.IsPlaying)
             screenFlowController.ShowResultScreen();
+    }
+
+    private bool HasPlayingEnemyDeath()
+    {
+        foreach (Enemy enemy in fallenEnemies)
+            if (enemy != null && enemy.gameObject.activeSelf) return true;
+        return false;
     }
 
     public bool TryClaimGoldReward()

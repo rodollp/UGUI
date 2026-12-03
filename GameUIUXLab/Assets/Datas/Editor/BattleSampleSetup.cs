@@ -22,11 +22,9 @@ public static class BattleSampleSetup
         RunManager run = Find<RunManager>();
         PlayHUD hud = Find<PlayHUD>();
         UIScreenFlowController flow = Find<UIScreenFlowController>();
-        Enemy prefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/Enemy/Normal.prefab")
-            .GetComponent<Enemy>();
-
-        Enemy goblinPrefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/Enemy/Goblin.prefab")
-            .GetComponent<Enemy>();
+        Enemy goblinPrefab = LoadEnemyPrefab("Goblin");
+        Enemy guardPrefab = LoadEnemyPrefab("Guard");
+        Enemy bossPrefab = LoadEnemyPrefab("Boss");
 
         // 이전에 직접 배치되어 있던 적은 전투 조합에서 생성하도록 교체합니다.
         Player player = Find<Player>();
@@ -50,9 +48,9 @@ public static class BattleSampleSetup
             Entry(goblinPrefab, goblin, origin));
         EncounterData pair = Encounter("PairEncounter", "고블린과 수호병",
             Entry(goblinPrefab, goblin, origin - spacing),
-            Entry(prefab, guard, origin + spacing));
+            Entry(guardPrefab, guard, origin + spacing));
         EncounterData final = Encounter("BossEncounter", "우두머리",
-            Entry(prefab, boss, origin));
+            Entry(bossPrefab, boss, origin));
         StageData[] stages = {
             Stage("Floor1", "입구", StageType.Normal, solo),
             Stage("Floor2", "수호병의 방", StageType.Normal, pair),
@@ -187,6 +185,9 @@ public static class BattleSampleSetup
         data.EnemyName = title; data.MaxHp = hp; data.EnemyType = type; data.Actions = actions;
         return data;
     }
+    private static Enemy LoadEnemyPrefab(string name)
+        => AssetDatabase.LoadAssetAtPath<GameObject>($"Assets/Prefabs/Enemy/{name}.prefab").GetComponent<Enemy>();
+
     private static EnemySpawnEntry Entry(Enemy prefab, EnemyData data, Vector3 position) =>
         new EnemySpawnEntry { Prefab = prefab, Data = data, LocalPosition = position };
     private static EncounterData Encounter(string name, string title, params EnemySpawnEntry[] entries)

@@ -13,6 +13,7 @@ internal sealed class BattleSpriteMotion : MonoBehaviour
     [SerializeField] private float windupDistance;
     [SerializeField] private float breathingSpeed = 2f;
     [SerializeField] private float breathingHeight = .009f;
+    [SerializeField] private DeathPose[] deathPoses;
     private CreatureStatus status;
     private Vector3 basePosition;
     private float attackTime;
@@ -21,6 +22,16 @@ internal sealed class BattleSpriteMotion : MonoBehaviour
     private float debuffCastTime;
     private bool blocked;
     private bool falling;
+
+    [System.Serializable]
+    private struct DeathPose
+    {
+        [Min(.01f)] public float Duration;
+        public Vector2 Offset;
+        public float Angle;
+        [Range(.1f, 1f)] public float Height;
+        [Range(0f, 1f)] public float Opacity;
+    }
 
     private void Awake() => basePosition = transform.localPosition;
 
@@ -91,7 +102,43 @@ internal sealed class BattleSpriteMotion : MonoBehaviour
     {
         falling = true;
         transform.localScale = Vector3.one;
-        yield return AnimateFall(transform, direction, fade ? spriteRenderer : null);
+        if (deathPoses == null || deathPoses.Length == 0)
+        {
+            yield return AnimateFall(transform, direction, fade ? spriteRenderer : null);
+            yield break;
+        }
+
+        float angle = Mathf.DeltaAngle(0f, transform.localEulerAngles.z);
+        float height = 1f;
+        float opacity = spriteRenderer != null ? spriteRenderer.color.a : 1f;
+        Vector3 position = transform.localPosition;
+        foreach (DeathPose pose in deathPoses)
+        {
+            Vector3 destination = basePosition + (Vector3)pose.Offset;
+            float duration = Mathf.Max(.01f, pose.Duration);
+            for (float time = 0f; time < duration; time += Time.deltaTime)
+            {
+                float progress = Mathf.SmoothStep(0f, 1f, time / duration);
+                ApplyDeathPose(Vector3.Lerp(position, destination, progress),
+                    Mathf.LerpAngle(angle, pose.Angle, progress),
+                    Mathf.Lerp(height, pose.Height, progress),
+                    fade ? Mathf.Lerp(opacity, pose.Opacity, progress) : opacity);
+                yield return null;
+            }
+            ApplyDeathPose(destination, pose.Angle, pose.Height, fade ? pose.Opacity : opacity);
+            position = destination;
+            angle = pose.Angle;
+            height = pose.Height;
+            if (fade) opacity = pose.Opacity;
+        }
+    }
+
+    private void ApplyDeathPose(Vector3 position, float angle, float height, float opacity)
+    {
+        transform.localPosition = position;
+        transform.localRotation = Quaternion.Euler(0f, 0f, angle);
+        transform.localScale = new Vector3(1f, height, 1f);
+        if (spriteRenderer != null) spriteRenderer.color = new Color(1f, 1f, 1f, opacity);
     }
 
     internal static IEnumerator AnimateFall(Transform body, float facing, SpriteRenderer fadeSprite = null)
