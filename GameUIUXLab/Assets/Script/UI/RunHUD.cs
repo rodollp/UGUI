@@ -54,25 +54,43 @@ public sealed class RunHUD : MonoBehaviour
         int seconds = timer != null ? (int)timer.PlayTime : 0;
         MapNode node = run.Map?.ActiveNode ?? run.Map?.LastCompletedNode;
         var state = (run.RunVersion, run.Relics.Count);
-        var values = (status, status.CurrentHp, status.MaxHp, run.Gold, run.MasterDeck?.Cards.Count ?? 0,
-            seconds, run.RunVersion, node, run.Floor, flow.IsPaused, flow.IsDeckOpen, flow.IsMapPreviewOpen, flow.CanOpenMapPreview);
+        var values = (Player: status, Hp: status.CurrentHp, MaxHp: status.MaxHp, Gold: run.Gold,
+            Cards: run.MasterDeck?.Cards.Count ?? 0, Second: seconds, Version: run.RunVersion,
+            Node: node, Floor: run.Floor, Paused: flow.IsPaused, Deck: flow.IsDeckOpen,
+            Map: flow.IsMapPreviewOpen, CanPreviewMap: flow.CanOpenMapPreview);
         if (initialized && displayed.Equals(values) && relicState == state) return;
+
+        bool newRun = !initialized || displayed.Version != values.Version || displayed.Player != status;
+        if (newRun || displayed.Hp != values.Hp || displayed.MaxHp != values.MaxHp)
+        {
+            SetText(healthText, $"{values.Hp} / {values.MaxHp}");
+            healthFill.fillAmount = values.MaxHp > 0 ? (float)values.Hp / values.MaxHp : 0;
+        }
+        if (newRun || displayed.Gold != values.Gold) SetText(goldText, values.Gold.ToString());
+        if (newRun)
+        {
+            SetText(characterText, run.PlayerData != null ? run.PlayerData.CharacterName : "모험가");
+            if (run.PlayerData != null && run.PlayerData.Portrait != null) portrait.sprite = run.PlayerData.Portrait;
+            portraitPlaceholder.SetActive(portrait.sprite == null);
+        }
+        if (newRun || displayed.Second != values.Second)
+            SetText(timeText, TimeSpan.FromSeconds(values.Second).ToString(@"hh\:mm\:ss"));
+        if (newRun || displayed.Node != node || displayed.Floor != values.Floor)
+        {
+            string location = node == null ? (run.HasMap ? "경로 선택" : "전투") : NodeName(node.Type);
+            SetText(nodeText, $"{(node != null ? node.Row + 1 : values.Floor)}층 · {location}");
+        }
+        if (newRun || displayed.Cards != values.Cards) SetText(deckText, $"덱 {values.Cards}");
+
+        if (newRun || displayed.Paused != values.Paused || displayed.Deck != values.Deck
+            || displayed.Map != values.Map || displayed.CanPreviewMap != values.CanPreviewMap)
+        {
+            deckButton.interactable = !values.Paused && !values.Map && run.MasterDeck != null;
+            mapButton.interactable = values.Map || (run.HasMap && values.CanPreviewMap);
+            settingsButton.interactable = !values.Deck && !values.Map;
+        }
         initialized = true;
         displayed = values;
-        SetText(healthText, $"{status.CurrentHp} / {status.MaxHp}");
-        healthFill.fillAmount = status.MaxHp > 0 ? (float)status.CurrentHp / status.MaxHp : 0;
-        SetText(goldText, run.Gold.ToString());
-        SetText(characterText, run.PlayerData != null ? run.PlayerData.CharacterName : "모험가");
-        // An Inspector-assigned portrait remains usable when the player data has no sprite yet.
-        if (run.PlayerData != null && run.PlayerData.Portrait != null) portrait.sprite = run.PlayerData.Portrait;
-        portraitPlaceholder.SetActive(portrait.sprite == null);
-        SetText(timeText, TimeSpan.FromSeconds(seconds).ToString(@"hh\:mm\:ss"));
-        string location = node == null ? (run.HasMap ? "경로 선택" : "전투") : NodeName(node.Type);
-        SetText(nodeText, $"{(node != null ? node.Row + 1 : run.Floor)}층 · {location}");
-        SetText(deckText, $"덱 {run.MasterDeck?.Cards.Count ?? 0}");
-        deckButton.interactable = !flow.IsPaused && !flow.IsMapPreviewOpen && run.MasterDeck != null;
-        mapButton.interactable = flow.IsMapPreviewOpen || (run.HasMap && flow.CanOpenMapPreview);
-        settingsButton.interactable = !flow.IsOverlayOpen;
         if (relicState == state) return;
         relicState = state;
         HideTooltip(hovered);

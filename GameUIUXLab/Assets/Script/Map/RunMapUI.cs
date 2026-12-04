@@ -14,6 +14,8 @@ public class RunMapUI : MonoBehaviour
     private const float RowSpacing = 126f;
     private const float IconSize = 68f;
     private ScrollRect scroll;
+    private const int RoutesPerGraphic = 100;
+    private readonly List<MapPathGraphic> pathGraphics = new();
     private int shownVersion = -1;
     private int focusedRow = -1;
     private RunMap builtMap;
@@ -38,7 +40,6 @@ public class RunMapUI : MonoBehaviour
     private sealed class PathView
     {
         public MapNode From, To;
-        public readonly List<Image> Marks = new List<Image>();
         public PathStyle Style;
     }
     private enum PathStyle { Planned, Available, Completed }
@@ -160,8 +161,9 @@ public class RunMapUI : MonoBehaviour
         if (!rebuilt && displayedMapState.Equals(mapState) && focusedRow >= 0) return;
         displayedMapState = mapState;
         foreach (NodeView view in nodeViews) UpdateNode(view, run);
-        foreach (PathView view in pathViews)
+        for (int i = 0; i < pathViews.Count; i++)
         {
+            PathView view = pathViews[i];
             bool nextPath = view.From == run.Map.LastCompletedNode
                 && (view.To == run.Map.ActiveNode || (!run.PlayerStatus.IsDead && run.Map.CanEnter(view.To.Id)));
             PathStyle style = view.From.Completed && view.To.Completed ? PathStyle.Completed
@@ -174,12 +176,8 @@ public class RunMapUI : MonoBehaviour
                 PathStyle.Available => AvailablePath,
                 _ => PlannedPath
             };
-            foreach (Image mark in view.Marks)
-            {
-                mark.color = color;
-                mark.rectTransform.sizeDelta = style == PathStyle.Planned
-                    ? new Vector2(12, 4) : new Vector2(14, 6);
-            }
+            Vector2 dashSize = style == PathStyle.Planned ? new Vector2(12, 4) : new Vector2(14, 6);
+            pathGraphics[i / RoutesPerGraphic].SetRouteStyle(i % RoutesPerGraphic, dashSize, color);
         }
 
         int row = run.Map.IsComplete ? run.Map.Rows - 1 : (run.Map.LastCompletedNode?.Row + 1 ?? 0);
@@ -238,10 +236,11 @@ public class RunMapUI : MonoBehaviour
             child.gameObject.SetActive(false);
             Destroy(child.gameObject);
         }
-        nodeViews.Clear(); pathViews.Clear();
+        nodeViews.Clear(); pathViews.Clear(); pathGraphics.Clear();
         builtMap = run.Map;
         foreach (MapNode node in run.Map.Nodes)
             foreach (int id in node.Outgoing) DrawPath(node, run.Map.Find(id), run.Map.Rows);
+        foreach (MapPathGraphic graphic in pathGraphics) graphic.SetVerticesDirty();
         foreach (MapNode node in run.Map.Nodes) DrawNode(node, run);
     }
 
@@ -267,21 +266,21 @@ public class RunMapUI : MonoBehaviour
         Vector2 from = Position(node, rows), to = Position(target, rows);
         Vector2 direction = (to-from).normalized;
         from += direction * 43; to -= direction * 43;
-        int count = Mathf.Max(2, Mathf.CeilToInt((to-from).magnitude / 18));
-        var view = new PathView { From = node, To = target };
-        pathViews.Add(view);
-        for (int i=0; i<count; i++)
+        // Limit the vertices per Canvas mesh when a custom map has many floors.
+        if (pathViews.Count % RoutesPerGraphic == 0)
         {
-            var dash = new GameObject("Path", typeof(RectTransform), typeof(Image));
-            var rect = dash.GetComponent<RectTransform>(); rect.SetParent(graphRoot,false);
-            rect.anchorMin = rect.anchorMax = new Vector2(.5f,.5f);
-            rect.anchoredPosition = Vector2.Lerp(from,to,(i+.5f)/count);
-            rect.sizeDelta = new Vector2(12, 4);
-            rect.localRotation = Quaternion.Euler(0,0,Mathf.Atan2(direction.y,direction.x)*Mathf.Rad2Deg);
-            var mark = dash.GetComponent<Image>(); mark.raycastTarget = false;
-            mark.color = PlannedPath;
-            view.Marks.Add(mark);
+            var graphic = new GameObject("MapPaths", typeof(RectTransform), typeof(MapPathGraphic))
+                .GetComponent<MapPathGraphic>();
+            graphic.raycastTarget = false;
+            RectTransform rect = graphic.rectTransform;
+            rect.SetParent(graphRoot, false);
+            rect.anchorMin = Vector2.zero;
+            rect.anchorMax = Vector2.one;
+            rect.offsetMin = rect.offsetMax = Vector2.zero;
+            pathGraphics.Add(graphic);
         }
+        pathGraphics[^1].AddRoute(from, to, new Vector2(12, 4), PlannedPath);
+        pathViews.Add(new PathView { From = node, To = target });
     }
 
     private void DrawNode(MapNode node, RunManager run)

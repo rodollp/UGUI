@@ -28,7 +28,7 @@ public class CardManager : MonoBehaviour
 
     private void LateUpdate()
     {
-        if (battleDeck == null || handCanvas == null) return;
+        if (battleDeck == null || handCanvas == null || !playerHand.isActiveAndEnabled) return;
         if (battleCamera == null) battleCamera = Camera.main;
         if (battleCamera == null) return;
 

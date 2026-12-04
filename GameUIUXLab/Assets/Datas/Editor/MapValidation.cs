@@ -200,19 +200,21 @@ public static class MapValidation
             .FindObjectsByType<Button>(FindObjectsInactive.Include, FindObjectsSortMode.None)
             .Single(button => button.name == name && button.transform.parent?.parent?.name == "FrontEnd");
         int version = run.RunVersion;
+        GameObject hud = Find<RunHUD>().gameObject;
+        Expect(!hud.activeSelf, "Run HUD starts hidden on the title");
         MenuButton("SettingsButton").onClick.Invoke();
         Expect(MenuButton("DisplayMode").gameObject.activeInHierarchy && run.RunVersion == version,
             "Settings opens without starting a run");
         Expect(flow.TryBackFromTitleMenu() && MenuButton("Play").gameObject.activeInHierarchy,
             "Back returns from settings to the title");
         MenuButton("Play").onClick.Invoke();
-        Expect(MenuButton("NormalMode").gameObject.activeInHierarchy && run.RunVersion == version,
+        Expect(MenuButton("NormalMode").gameObject.activeInHierarchy && run.RunVersion == version && !hud.activeSelf,
             "Play opens mode selection without starting a run");
         Expect(!MenuButton("ComingSoon1").interactable && !MenuButton("ComingSoon2").interactable,
             "Unfinished modes are disabled");
         MenuButton("NormalMode").onClick.Invoke();
         Button confirm = MenuButton("ConfirmCharacter");
-        Expect(confirm.gameObject.activeInHierarchy && run.RunVersion == version,
+        Expect(confirm.gameObject.activeInHierarchy && run.RunVersion == version && !hud.activeSelf,
             "Normal opens character selection without starting a run");
         TMP_Text relicEffect = confirm.transform.parent.Find("RelicEffect").GetComponent<TMP_Text>();
         Expect(relicEffect.text == run.PlayerData.StartingRelic.GetEffectDescription(),
@@ -221,8 +223,12 @@ public static class MapValidation
             "Back returns from character selection to modes");
         MenuButton("NormalMode").onClick.Invoke();
         confirm.onClick.Invoke();
-        Expect(flow.IsMap && run.HasMap && battle.State == BattleState.None && run.RunVersion == version + 1,
+        Expect(flow.IsMap && run.HasMap && battle.State == BattleState.None && run.RunVersion == version + 1
+            && hud.activeInHierarchy,
             "Confirming the character starts one run and opens the map");
+        Transform graph = Find<RunMapUI>().transform.Find("MapViewport/Graph");
+        Expect(graph.Find("MapPaths")?.GetComponent<MaskableGraphic>() != null && graph.Find("Path") == null,
+            "The map draws all route dashes through a single masked graphic");
         foreach (MapNode node in run.Map.Nodes.Where(n => n.Row < run.Map.Rows - 1))
         {
             var rect = NodeButton(node.Id).GetComponent<RectTransform>();

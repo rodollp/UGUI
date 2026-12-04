@@ -71,7 +71,7 @@ public static class RunHUDSetup
         if (mapStatus != null) mapStatus.gameObject.SetActive(false);
         var eventStatus = new SerializedObject(Find<MapEventUI>()).FindProperty("statusText").objectReferenceValue as TMP_Text;
         if (eventStatus != null) eventStatus.gameObject.SetActive(false);
-        instance.SetActive(true); // Visible and editable before Play; flow hides it on the title screen.
+        instance.SetActive(false); // The run screens enable the HUD after character confirmation.
         EditorSceneManager.MarkSceneDirty(scene);
         EditorSceneManager.SaveScene(scene);
         AssetDatabase.SaveAssets();

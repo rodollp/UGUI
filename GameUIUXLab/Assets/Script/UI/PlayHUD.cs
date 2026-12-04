@@ -62,7 +62,7 @@ public class PlayHUD : MonoBehaviour
 
     private void Update()
     {
-        if (timeText != null && runTimer != null)
+        if (timeText != null && timeText.isActiveAndEnabled && runTimer != null)
         {
             int second = (int)runTimer.PlayTime;
             if (displayedSecond != second)
