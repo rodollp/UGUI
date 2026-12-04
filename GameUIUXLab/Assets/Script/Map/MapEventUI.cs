@@ -79,7 +79,7 @@ public class MapEventUI : MonoBehaviour
         if (showChest) treasureIllustration.sprite = data.Illustration != null ? data.Illustration : defaultIllustration;
         titleText.gameObject.SetActive(showEvent);
         descriptionText.gameObject.SetActive(showEvent);
-        statusText.gameObject.SetActive(showEvent);
+        statusText.gameObject.SetActive(showEvent && !adventure.EventResolved);
         RefreshIllustrations(data, showEvent);
         if (adventure.IsShopping) shopUI.transform.SetAsLastSibling();
         if (showEvent) RefreshEventText(data);
@@ -216,7 +216,8 @@ public class MapEventUI : MonoBehaviour
         RunManager run = adventure.Run;
         titleText.text = data.Title;
         descriptionText.text = adventure.EventResolved ? adventure.EventResult : data.Description;
-        statusText.text = $"체력 {run.PlayerStatus.CurrentHp}/{run.PlayerStatus.MaxHp}  ·  골드 {run.Gold}  ·  덱 {run.MasterDeck.Cards.Count}장";
+        if (!adventure.EventResolved)
+            statusText.text = $"체력 {run.PlayerStatus.CurrentHp}/{run.PlayerStatus.MaxHp}  ·  골드 {run.Gold}  ·  덱 {run.MasterDeck.Cards.Count}장";
     }
 
     private void RefreshChoices(MapEventChoice[] choices)

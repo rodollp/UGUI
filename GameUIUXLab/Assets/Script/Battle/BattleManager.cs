@@ -29,6 +29,9 @@ public class BattleManager : MonoBehaviour
     private Camera battleCamera;
     private float backdropCameraAspect;
     private float backdropCameraSize;
+    private bool defeatCameraFocused;
+    private Vector3 normalCameraPosition;
+    private float normalCameraSize;
     private PlayerStatus playerStatus;
     private BattleRewardData battleRewards;
     private readonly System.Random rewardRandom = new System.Random();
@@ -162,7 +165,7 @@ public class BattleManager : MonoBehaviour
         // The existing screen flow also keeps the player visible behind victory rewards.
         bool visible = State != BattleState.None && player.gameObject.activeInHierarchy;
         backdrop.enabled = visible;
-        if (!visible || (backdropCameraAspect == battleCamera.aspect
+        if (!visible || defeatCameraFocused || (backdropCameraAspect == battleCamera.aspect
             && backdropCameraSize == battleCamera.orthographicSize)) return;
 
         backdropCameraAspect = battleCamera.aspect;
@@ -275,7 +278,6 @@ public class BattleManager : MonoBehaviour
         if (State == BattleState.None || State == BattleState.Victory || State == BattleState.Defeat)
             return;
         State = won ? BattleState.Victory : BattleState.Defeat;
-        if (!won && playerMotion != null) StartCoroutine(playerMotion.PlayDeath(fade: false));
         cardManager.EndBattle();
         playerStatus.ResetCombatState();
         int hpBeforeHealing = playerStatus.CurrentHp;
@@ -289,17 +291,70 @@ public class BattleManager : MonoBehaviour
         }
         NotifyChanged();
         OnBattleEnded?.Invoke(won);
-        if (screenFlowController != null && State is BattleState.Victory or BattleState.Defeat)
-            StartCoroutine(ShowResultAfterDeath(State));
+        if (State == BattleState.Defeat)
+            StartCoroutine(PlayDefeatSequence());
+        else if (State == BattleState.Victory && screenFlowController != null)
+            StartCoroutine(ShowVictoryAfterDeath());
     }
 
-    private IEnumerator ShowResultAfterDeath(BattleState result)
+    private IEnumerator PlayDefeatSequence()
+    {
+        screenFlowController?.ShowDefeatCinematic();
+        yield return FocusDefeatCamera();
+        if (playerMotion != null) yield return playerMotion.PlayDeath(fade: false);
+        yield return new WaitForSeconds(.22f);
+        if (State == BattleState.Defeat && screenFlowController != null && screenFlowController.IsPlaying)
+            screenFlowController.ShowResultScreen();
+    }
+
+    private IEnumerator FocusDefeatCamera()
+    {
+        if (battleCamera == null) battleCamera = Camera.main;
+        if (battleCamera == null || !battleCamera.orthographic || player == null) yield break;
+
+        Transform cameraTransform = battleCamera.transform;
+        normalCameraPosition = cameraTransform.position;
+        normalCameraSize = battleCamera.orthographicSize;
+        defeatCameraFocused = true;
+
+        float targetSize = normalCameraSize * .50f;
+        Vector3 target = player.transform.position + cameraTransform.up * .25f;
+        Vector3 offset = target - normalCameraPosition;
+        float horizontalRoom = (normalCameraSize - targetSize) * battleCamera.aspect;
+        float verticalRoom = normalCameraSize - targetSize;
+        Vector3 destination = normalCameraPosition
+            + cameraTransform.right * Mathf.Clamp(Vector3.Dot(offset, cameraTransform.right), -horizontalRoom, horizontalRoom)
+            + cameraTransform.up * Mathf.Clamp(Vector3.Dot(offset, cameraTransform.up), -verticalRoom, verticalRoom);
+
+        const float duration = .36f;
+        for (float elapsed = 0; elapsed < duration; elapsed += Time.deltaTime)
+        {
+            float progress = Mathf.SmoothStep(0f, 1f, elapsed / duration);
+            cameraTransform.position = Vector3.Lerp(normalCameraPosition, destination, progress);
+            battleCamera.orthographicSize = Mathf.Lerp(normalCameraSize, targetSize, progress);
+            yield return null;
+        }
+        cameraTransform.position = destination;
+        battleCamera.orthographicSize = targetSize;
+    }
+
+    private void ResetDefeatCamera()
+    {
+        if (!defeatCameraFocused) return;
+        defeatCameraFocused = false;
+        if (battleCamera == null) return;
+        battleCamera.transform.position = normalCameraPosition;
+        battleCamera.orthographicSize = normalCameraSize;
+        backdropCameraAspect = 0f;
+    }
+
+    private IEnumerator ShowVictoryAfterDeath()
     {
         yield return new WaitForSeconds(ResultScreenDelay);
-        while (State == result && (screenFlowController.IsPaused || screenFlowController.IsOverlayOpen
-            || (result == BattleState.Victory && HasPlayingEnemyDeath())))
+        while (State == BattleState.Victory && (screenFlowController.IsPaused || screenFlowController.IsOverlayOpen
+            || HasPlayingEnemyDeath()))
             yield return null;
-        if (State == result && screenFlowController.IsPlaying)
+        if (State == BattleState.Victory && screenFlowController.IsPlaying)
             screenFlowController.ShowResultScreen();
     }
 
@@ -362,6 +417,7 @@ public class BattleManager : MonoBehaviour
     public void AbortBattle()
     {
         StopAllCoroutines();
+        ResetDefeatCamera();
         State = BattleState.None;
         RewardOffer = null;
         goldRewardClaimed = false;

@@ -136,6 +136,13 @@ public class UIScreenFlowController : MonoBehaviour
         if (newRun) runTimer.StartTimer(); else runTimer.ResumeTimer();
     }
 
+    public void ShowPlayForNewRun()
+    {
+        SetActiveScreen(UIScreenState.Play);
+        Time.timeScale = 1;
+        runTimer.StartTimer();
+    }
+
     public void ShowMapForNewRun()
     {
         SetActiveScreen(UIScreenState.Map);
@@ -159,7 +166,8 @@ public class UIScreenFlowController : MonoBehaviour
 
     public void ShowPauseScreen()
     {
-        if ((!IsAdventureActive && !IsResult) || IsOverlayOpen) return;
+        if ((!IsAdventureActive && !IsResult) || IsOverlayOpen
+            || (IsPlaying && battleManager != null && battleManager.State == BattleState.Defeat)) return;
         pausedFrom = currentState;
         SetActiveScreen(UIScreenState.Pause);
         Time.timeScale = 0;
@@ -172,6 +180,14 @@ public class UIScreenFlowController : MonoBehaviour
         SetActiveScreen(pausedFrom);
         Time.timeScale = 1;
         if (IsAdventureActive) runTimer.ResumeTimer(); else runTimer.StopTimer();
+    }
+
+    internal void ShowDefeatCinematic()
+    {
+        if (!IsPlaying) return;
+        playScreen.SetActive(false);
+        if (commonHUD != null) commonHUD.SetActive(false);
+        runTimer.StopTimer();
     }
 
     public void ShowResultScreen()
@@ -201,13 +217,15 @@ public class UIScreenFlowController : MonoBehaviour
         refreshScreen.SetActive(next == UIScreenState.Refresh);
         if (mapScreen != null) mapScreen.SetActive(next == UIScreenState.Map);
         if (eventScreen != null) eventScreen.SetActive(next == UIScreenState.Event);
+        bool defeatResult = battleManager != null && battleManager.State == BattleState.Defeat
+            && (next == UIScreenState.Result || (next == UIScreenState.Pause && pausedFrom == UIScreenState.Result));
         if (commonHUD != null)
-            commonHUD.SetActive(next is UIScreenState.Play or UIScreenState.Map or UIScreenState.Event
-                or UIScreenState.Result or UIScreenState.Pause);
+            commonHUD.SetActive(!defeatResult && (next is UIScreenState.Play or UIScreenState.Map or UIScreenState.Event
+                or UIScreenState.Result or UIScreenState.Pause));
         bool inBattle = next == UIScreenState.Play || (next == UIScreenState.Pause && pausedFrom == UIScreenState.Play);
-        bool showVictoryBackdrop = next == UIScreenState.Result && battleManager != null
-            && battleManager.State == BattleState.Victory;
-        if (worldPlayer != null) worldPlayer.SetActive(inBattle || showVictoryBackdrop);
+        bool showResultBackdrop = next == UIScreenState.Result && battleManager != null
+            && (battleManager.State == BattleState.Victory || battleManager.State == BattleState.Defeat);
+        if (worldPlayer != null) worldPlayer.SetActive(inBattle || showResultBackdrop);
         if (worldEnemies != null) worldEnemies.SetActive(inBattle);
     }
 }

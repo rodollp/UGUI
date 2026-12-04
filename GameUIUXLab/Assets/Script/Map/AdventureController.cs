@@ -38,7 +38,13 @@ public class AdventureController : MonoBehaviour
         runManager.StartNewRun();
         if (runManager.RunVersion == version) return;
         if (runManager.HasMap) screenFlow.ShowMapForNewRun();
-        else { screenFlow.ShowPlayScreen(); battleManager.StartBattle(); }
+        else { screenFlow.ShowPlayForNewRun(); battleManager.StartBattle(); }
+    }
+
+    public void RetryAfterDefeat()
+    {
+        if (screenFlow.IsResult && battleManager.State == BattleState.Defeat)
+            BeginRun();
     }
 
     public bool SelectNode(int id)
@@ -149,10 +155,21 @@ public class AdventureController : MonoBehaviour
         bool acquiredRelic = !IsTreasureEvent && runManager.TryAddRelic(relic);
         PendingTreasureRelic = IsTreasureEvent ? relic : null;
         runManager.CompleteStage();
-        EventResult = choice.Result + $"\n\n체력 {runManager.PlayerStatus.CurrentHp - hp:+0;-0;0} · 골드 {runManager.Gold - gold:+0;-0;0}"
-            + (choice.Card != null ? $"\n{choice.Card.CardName} 카드를 획득했습니다." : "");
+        EventResult = choice.Result;
+        if (card != null)
+        {
+            EventResult += $"\n\n{originalName} → {card.Version.CardName} 강화 완료";
+        }
+        else
+        {
+            int healthChange = runManager.PlayerStatus.CurrentHp - hp;
+            int goldChange = runManager.Gold - gold;
+            if (healthChange != 0) EventResult += $"\n\n체력 {healthChange:+0;-0}";
+            if (goldChange != 0)
+                EventResult += (healthChange != 0 ? " · " : "\n\n") + $"골드 {goldChange:+0;-0}";
+            if (choice.Card != null) EventResult += $"\n{choice.Card.CardName} 카드를 획득했습니다.";
+        }
         if (acquiredRelic) EventResult += $"\n{relic.DisplayName} 유물을 획득했습니다.";
-        if (card != null) EventResult += $"\n{originalName} → {card.Version.CardName} 강화 완료";
         OnEventChanged?.Invoke();
         return true;
     }

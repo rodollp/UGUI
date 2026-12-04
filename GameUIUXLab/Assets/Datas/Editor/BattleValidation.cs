@@ -385,6 +385,9 @@ public static class BattleValidation
         int deckBeforeDefeat = run.MasterDeck.Cards.Count;
         foreach (Enemy enemy in battle.Enemies.Take(1).ToArray()) enemy.Status.TakeDamage(int.MaxValue);
         Expect(run.Gold == goldBeforeDefeat && battle.RewardOffer == null, "Single kill does not grant victory rewards");
+        Camera camera = Camera.main;
+        Vector3 widePosition = camera != null ? camera.transform.position : Vector3.zero;
+        float wideSize = camera != null ? camera.orthographicSize : 0f;
         status.TakeDamage(int.MaxValue);
         Expect(battle.State == BattleState.Defeat && run.StageIndex == 1 && Hand().Length == 0, "Defeat stops progression");
         Expect(run.Gold == goldBeforeDefeat && run.MasterDeck.Cards.Count == deckBeforeDefeat
@@ -395,9 +398,17 @@ public static class BattleValidation
         VerifyResultText("패배", false);
         battle.StartNextBattle();
         Expect(battle.State == BattleState.Defeat, "Cannot advance after defeat");
-        flow.ShowTitleScreen();
-        Expect(battle.State == BattleState.None && battle.Enemies.Count == 0, "Title cleans up combat");
-        run.StartNewRun(); flow.ShowPlayScreen(); battle.StartBattle();
+        Expect(Find<Player>().gameObject.activeInHierarchy, "Defeat result keeps the fallen player visible");
+        if (camera != null && camera.orthographic) Expect(camera.orthographicSize < wideSize,
+            "Defeat holds the closer camera framing");
+        var retry = Find<BattleRewardUI>().transform.Find("RetryButton").GetComponent<UnityEngine.UI.Button>();
+        Expect(retry.gameObject.activeInHierarchy, "Retry appears on the defeat result");
+        int previousRun = run.RunVersion;
+        retry.onClick.Invoke();
+        Expect(run.RunVersion == previousRun + 1 && run.StageIndex == 0 && flow.IsPlaying,
+            "Retry starts a fresh run on the first floor");
+        if (camera != null && camera.orthographic) Expect(camera.transform.position == widePosition
+            && Mathf.Approximately(camera.orthographicSize, wideSize), "Retry restores the battle camera");
         status = run.PlayerStatus;
         hp = status.CurrentHp;
         cards.EndTurn();

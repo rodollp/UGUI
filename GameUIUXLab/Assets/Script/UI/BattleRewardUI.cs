@@ -12,6 +12,7 @@ public class BattleRewardUI : MonoBehaviour
     [SerializeField] private TMP_Text goldText;
     [SerializeField] private TMP_Text promptText;
     [SerializeField] private Button continueButton;
+    [SerializeField] private Button retryButton;
     private BattleRewardOffer activeOffer, displayedOffer;
     private RectTransform summary;
     private GameObject backdrop;
@@ -89,8 +90,9 @@ public class BattleRewardUI : MonoBehaviour
         }
         if (!pending) cardChoicesOpen = false;
 
-        if (titleButton != null)
-            titleButton.gameObject.SetActive(battleManager.State == BattleState.Defeat);
+        bool lost = battleManager.State == BattleState.Defeat;
+        if (titleButton != null) titleButton.gameObject.SetActive(lost);
+        if (retryButton != null) retryButton.gameObject.SetActive(lost);
         backdrop.SetActive(won);
         summary.gameObject.SetActive(won && !cardChoicesOpen);
         choicesRoot.SetActive(cardChoicesOpen);

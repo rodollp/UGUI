@@ -1,3 +1,4 @@
+using System.Collections;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -17,6 +18,14 @@ public class PlayHUD : MonoBehaviour
     [SerializeField] private UIScreenFlowController screenFlowController;
     [SerializeField] private BattleManager battleManager;
     [SerializeField] private RunManager runManager;
+    [Header("Turn Announcement")]
+    [SerializeField] private CanvasGroup turnAnnouncement;
+    [SerializeField] private TMP_Text announcementText;
+    [SerializeField] private Color enemyTurnColor = new Color32(238, 150, 127, 255);
+    private const float IntroDuration = .65f;
+    private const float TurnBannerDuration = .52f;
+    private Coroutine announcementRoutine;
+    private (int Turn, BattleState State) announcedTurn;
     private bool uiDirty;
     private int displayedSecond = -1;
     private int displayedGold = int.MinValue;
@@ -58,6 +67,7 @@ public class PlayHUD : MonoBehaviour
         if (runManager != null) runManager.OnGoldChanged -= MarkDirty;
         enemyIntents?.Clear();
         resources?.ClearEnergyShortfall();
+        ClearAnnouncement();
     }
 
     private void Update()
@@ -73,7 +83,8 @@ public class PlayHUD : MonoBehaviour
         }
         if (endTurnButton != null)
         {
-            bool canEnd = battleManager != null && battleManager.CanPlayCards;
+            bool canEnd = battleManager != null && battleManager.CanPlayCards
+                && (turnAnnouncement == null || !turnAnnouncement.blocksRaycasts);
             if (endTurnButton.interactable != canEnd) endTurnButton.interactable = canEnd;
         }
     }
@@ -81,8 +92,68 @@ public class PlayHUD : MonoBehaviour
     private void MarkDirty()
     {
         uiDirty = true;
+        RefreshAnnouncement();
         // Result/next-action controls must be correct immediately, including reward clicks.
         RefreshControls();
+    }
+
+    private void RefreshAnnouncement()
+    {
+        if (turnAnnouncement == null || announcementText == null || battleManager == null) return;
+
+        BattleState state = battleManager.State;
+        if (state is not (BattleState.PlayerTurn or BattleState.EnemyTurn))
+        {
+            announcedTurn = default;
+            ClearAnnouncement();
+            return;
+        }
+
+        var turn = (battleManager.Turn, state);
+        if (announcedTurn == turn) return;
+        announcedTurn = turn;
+        ClearAnnouncement();
+        announcementRoutine = StartCoroutine(AnnounceTurn(state, turn.Item1 == 1 && state == BattleState.PlayerTurn));
+    }
+
+    private IEnumerator AnnounceTurn(BattleState state, bool firstTurn)
+    {
+        turnAnnouncement.transform.SetAsLastSibling();
+        if (firstTurn)
+        {
+            turnAnnouncement.blocksRaycasts = true;
+            if (endTurnButton != null) endTurnButton.interactable = false;
+            yield return ShowAnnouncement("전투 시작", DungeonUiPalette.Copper, IntroDuration);
+            turnAnnouncement.blocksRaycasts = false;
+        }
+        bool enemy = state == BattleState.EnemyTurn;
+        yield return ShowAnnouncement(enemy ? "적 턴" : "내 턴",
+            enemy ? enemyTurnColor : DungeonUiPalette.Ivory, TurnBannerDuration);
+        turnAnnouncement.gameObject.SetActive(false);
+        announcementRoutine = null;
+    }
+
+    private IEnumerator ShowAnnouncement(string caption, Color color, float duration)
+    {
+        announcementText.text = caption;
+        announcementText.color = color;
+        turnAnnouncement.alpha = 0f;
+        turnAnnouncement.gameObject.SetActive(true);
+        for (float elapsed = 0f; elapsed < duration; elapsed += Time.deltaTime)
+        {
+            float fade = Mathf.Min(elapsed / .10f, (duration - elapsed) / .13f);
+            turnAnnouncement.alpha = Mathf.Clamp01(fade);
+            yield return null;
+        }
+    }
+
+    private void ClearAnnouncement()
+    {
+        if (announcementRoutine != null) StopCoroutine(announcementRoutine);
+        announcementRoutine = null;
+        if (turnAnnouncement == null) return;
+        turnAnnouncement.blocksRaycasts = false;
+        if (turnAnnouncement.gameObject.activeSelf) turnAnnouncement.gameObject.SetActive(false);
     }
 
     private void LateUpdate()
