@@ -1,0 +1,19 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4446afbb014292d4abe0ad58dce70a8b, type: 3}
+  m_Name: CaveScoutEncounter
+  m_EditorClassIdentifier: Assembly-CSharp::EncounterData
+  EncounterName: "\uB3D9\uAD74 \uCC99\uD6C4\uBCD1"
+  Enemies:
+  - Prefab: {fileID: 3854943863630608725, guid: 1b0af5ad2dad47798b7df4f302c94bf0, type: 3}
+    Data: {fileID: 11400000, guid: 733abb6070a14fc0c722829e1e09bf70, type: 2}
+    LocalPosition: {x: 6.913117, y: -0.15248995, z: -0.35355}
