@@ -48,7 +48,7 @@ Unity 6와 C#으로 만든 턴제 덱빌딩 로그라이크입니다. 플레이�
 - **에디터 실행** — Unity Hub에서 Unity `6000.6.9f1`로 `GameUIUXLab`을 엽니다. `Assets/Scenes/CardGame.unity`를 열고 Play를 누릅니다.
 - **빌드 준비** — 현재 공용 씬 목록에 `CardGame.unity`가 빠져 있습니다. Build Profiles에서 제출 플랫폼을 선택하고 이 씬을 활성화한 뒤 빌드합니다.
 - **제출 파일** — 실행 파일과 동반 파일, 소스의 `Assets`(메타파일 포함)·`Packages`·`ProjectSettings`·`Design`, 이 보고서를 포함합니다. 새 폴더에 압축을 풀어 실행하고, 빌드·소스·보고서 버전과 제출 링크 권한을 확인합니다.
-- **확인한 소스** — `rodollp/UGUI`, 브랜치 `codex/slay-style-battle-20261111`, 로컬 HEAD `adee5e83142096925ba9bcdd4abb61ecf90fd65b`.
+- **확인한 소스** — `rodollp/UGUI`, 브랜치 `codex/slay-style-battle-20261111`, [확인한 커밋의 프로젝트 소스 (adee5e8)](https://github.com/rodollp/UGUI/tree/adee5e83142096925ba9bcdd4abb61ecf90fd65b/GameUIUXLab).
 
 ### 제출 전 기입할 정보
 
