@@ -26,6 +26,25 @@ internal sealed class RelicOfferTooltip
         panel.gameObject.SetActive(false);
     }
 
+    internal static Image AddIcon(Transform parent, float size, float centerX)
+    {
+        var icon = new GameObject("Icon", typeof(RectTransform), typeof(Image)).GetComponent<Image>();
+        icon.rectTransform.SetParent(parent, false);
+        icon.rectTransform.anchorMin = icon.rectTransform.anchorMax = new Vector2(.5f, .5f);
+        icon.rectTransform.anchoredPosition = new Vector2(centerX, 0);
+        icon.rectTransform.sizeDelta = new Vector2(size, size);
+        icon.preserveAspect = true;
+        icon.raycastTarget = false;
+        return icon;
+    }
+
+    internal static void SetIcon(Image icon, RelicData relic)
+    {
+        icon.sprite = relic != null ? relic.Icon : null;
+        icon.color = icon.sprite != null ? Color.white : DungeonUiPalette.Copper;
+        icon.enabled = relic != null;
+    }
+
     public RelicTooltipTarget Attach(Image image)
     {
         var target = image.gameObject.AddComponent<RelicTooltipTarget>();

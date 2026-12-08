@@ -11,7 +11,7 @@ public sealed class CardTargetArrow : MaskableGraphic
     {
         start = origin;
         end = destination;
-        color = validTarget ? new Color(1f, .30f, .12f) : new Color(.78f, .17f, .10f);
+        color = validTarget ? new Color(1f, .88f, .22f) : new Color(.93f, .28f, .20f);
         gameObject.SetActive(true);
         SetVerticesDirty();
     }
@@ -28,9 +28,9 @@ public sealed class CardTargetArrow : MaskableGraphic
         Vector2 direction = (end - control).normalized;
         float headLength = Mathf.Min(36f, distance * .36f);
         Vector2 neck = end - direction * headLength;
-        DrawShaft(mesh, control, neck, 8f, new Color(.23f, .045f, .025f));
+        DrawShaft(mesh, control, neck, 10f, new Color(.23f, .045f, .025f));
         DrawHead(mesh, end, neck, direction, headLength * .61f, new Color(.23f, .045f, .025f));
-        DrawShaft(mesh, control, neck, 5f, color);
+        DrawShaft(mesh, control, neck, 7f, color);
         DrawHead(mesh, end - direction * 4f, neck - direction * 2f, direction, headLength * .46f, color);
     }
 

@@ -16,7 +16,7 @@ public class BattleRewardUI : MonoBehaviour
     private BattleRewardOffer activeOffer, displayedOffer;
     private RectTransform summary;
     private GameObject backdrop;
-    private TMP_Text relicText;
+    private Image relicIcon;
     private RelicTooltipTarget relicRewardTooltip;
     private Button goldRewardButton, relicRewardButton, cardRewardButton, backButton;
     private GameObject resultHeading;
@@ -105,9 +105,10 @@ public class BattleRewardUI : MonoBehaviour
         goldRewardButton.gameObject.SetActive(battleManager.HasPendingGoldReward);
         goldText.text = $"골드 {offer.Gold}";
         bool relicPending = battleManager.HasPendingRelicReward;
-        relicRewardTooltip.SetRelic(relicPending ? offer.Relic : null);
+        RelicData relic = relicPending ? offer.Relic : null;
+        RelicOfferTooltip.SetIcon(relicIcon, relic);
+        relicRewardTooltip.SetRelic(relic);
         relicRewardButton.gameObject.SetActive(relicPending);
-        if (offer.Relic != null) relicText.text = $"{offer.Relic.DisplayName} 받기";
         cardRewardButton.gameObject.SetActive(pending);
 
         if (!cardChoicesOpen || ReferenceEquals(displayedOffer, offer)) return;
@@ -158,11 +159,11 @@ public class BattleRewardUI : MonoBehaviour
         divider.raycastTarget = false;
         divider.gameObject.AddComponent<LayoutElement>().preferredHeight = 2;
 
-        relicText = AddLabel(summary, "RewardRelicText", "", 25);
         goldRewardButton = AddRewardRow("GoldRow", goldText, new Color(.95f, .72f, .32f),
             () => battleManager.TryClaimGoldReward());
-        relicRewardButton = AddRewardRow("RewardRelic", relicText, new Color(.69f, .57f, .85f),
-            () => battleManager.TryClaimRelicReward());
+        relicRewardButton = AddButton(summary, "RewardRelic", null, () => battleManager.TryClaimRelicReward());
+        relicRewardButton.gameObject.AddComponent<LayoutElement>().preferredHeight = 68;
+        relicIcon = RelicOfferTooltip.AddIcon(relicRewardButton.transform, 56, 0);
         relicRewardTooltip = new RelicOfferTooltip((RectTransform)transform, goldText).Attach(relicRewardButton.image);
         cardRewardButton = AddButton(summary, "OpenCardReward", "카드 보상   ›", () => SetCardChoicesOpen(true));
         cardRewardButton.image.color = DungeonUiPalette.Button;
@@ -247,6 +248,7 @@ public class BattleRewardUI : MonoBehaviour
         image.color = DungeonUiPalette.Button;
         button.targetGraphic = image;
         button.onClick.AddListener(click);
+        if (caption == null) return button;
         var label = AddLabel(button.transform, "Label", caption, 26);
         label.alignment = TextAlignmentOptions.Center;
         label.rectTransform.anchorMin = Vector2.zero;

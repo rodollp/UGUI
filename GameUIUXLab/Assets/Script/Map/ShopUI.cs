@@ -8,12 +8,14 @@ public class ShopUI : MonoBehaviour
     private AdventureController adventure;
     private CardUI template;
     private TMP_Text fontTemplate;
-    private TMP_Text wallet, message, removalHeading, detailNote, relicDetail;
-    private Button removeButton, confirmButton, detailBackButton;
+    private TMP_Text wallet, message, removalHeading, detailNote;
+    private Button removeButton, confirmButton;
     private readonly List<CardUI> offers = new();
     private readonly List<TMP_Text> prices = new();
     private readonly Button[] relicOffers = new Button[ShopInventory.RelicCount];
     private readonly RelicTooltipTarget[] relicOfferTargets = new RelicTooltipTarget[ShopInventory.RelicCount];
+    private readonly Image[] relicIcons = new Image[ShopInventory.RelicCount];
+    private readonly TMP_Text[] relicPrices = new TMP_Text[ShopInventory.RelicCount];
     private RelicOfferTooltip relicTooltip;
     private readonly List<CardUI> removalViews = new();
     private GameObject removalPanel, detailPanel;
@@ -25,8 +27,6 @@ public class ShopUI : MonoBehaviour
     private Toggle previewToggle;
     private CardInstance selectedRemoval;
     private CardInstance previewCard;
-    private int selectedOffer = -1;
-    private int selectedRelicOffer = -1;
     private bool balancesDirty;
     public IReadOnlyList<CardUI> OfferViews => offers;
     public IReadOnlyList<CardUI> RemovalViews => removalViews;
@@ -47,7 +47,7 @@ public class ShopUI : MonoBehaviour
             RectTransform slot = Rect("Offer" + i, shopContent);
             Place(slot, new Vector2(.5f, .5f), new Vector2((i - 2) * 252, 132), new Vector2(236, 320));
             CardUI view = Card(slot, Vector2.zero, scale: .72f);
-            int index = i; view.OnCardClicked += _ => SelectOffer(index);
+            int index = i; view.OnCardClicked += _ => adventure.BuyShopCard(index);
             offers.Add(view);
             prices.Add(Text(slot, "Price", "", new Vector2(0, -192), new Vector2(236, 72)));
         }
@@ -59,8 +59,11 @@ public class ShopUI : MonoBehaviour
         {
             int index = i;
             relicOffers[i] = Button(relicRow, "RelicOffer" + i, "", new Vector2((i - 1) * 350, 0),
-                () => SelectRelicOffer(index), new Vector2(.5f, .5f), 326);
-            relicOffers[i].GetComponentInChildren<TMP_Text>().fontSize = 23;
+                () => adventure.BuyShopRelic(index), new Vector2(.5f, .5f), 204);
+            relicIcons[i] = RelicOfferTooltip.AddIcon(relicOffers[i].transform, 52, -57);
+            relicPrices[i] = relicOffers[i].GetComponentInChildren<TMP_Text>();
+            relicPrices[i].fontSize = 23;
+            relicPrices[i].rectTransform.offsetMin = new Vector2(76, 0);
             relicOfferTargets[i] = relicTooltip.Attach(relicOffers[i].image);
         }
         message = Text(shopContent, "Message", "", new Vector2(0, 220), new Vector2(1500, 54), new Vector2(.5f, 0), 26);
@@ -122,19 +125,22 @@ public class ShopUI : MonoBehaviour
             bool sold = shop.IsSold(i);
             prices[i].text = sold ? "품절" : i == shop.DiscountIndex
                 ? $"50% 할인\n<s>{shop.BasePrice}골드</s> → {shop.Price(i)}골드" : $"{shop.Price(i)}골드";
-            prices[i].color = sold ? Color.gray : i == shop.DiscountIndex
+            bool affordable = run.Gold >= shop.Price(i);
+            prices[i].color = sold || !affordable ? Color.gray : i == shop.DiscountIndex
                 ? new Color(1, .8f, .35f) : DungeonUiPalette.Ivory;
-            offers[i].GetComponent<Button>().interactable = !sold;
+            offers[i].GetComponent<Button>().interactable = !sold && affordable;
         }
         for (int i = 0; i < relicOffers.Length; i++)
         {
             RelicData relic = shop.GetRelic(i);
             bool available = relic != null && !run.OwnsRelic(relic);
-            var label = relicOffers[i].GetComponentInChildren<TMP_Text>();
-            label.text = available ? $"{relic.DisplayName}\n{shop.RelicPrice}골드" : "품절";
-            label.color = available ? DungeonUiPalette.Ivory : Color.gray;
-            relicOffers[i].interactable = available;
-            relicOfferTargets[i].SetRelic(available ? relic : null);
+            bool affordable = run.Gold >= shop.RelicPrice;
+            relicPrices[i].text = available ? $"{shop.RelicPrice}골드" : "품절";
+            relicPrices[i].color = available && affordable ? DungeonUiPalette.Ivory : Color.gray;
+            relicOffers[i].interactable = available && affordable;
+            RelicOfferTooltip.SetIcon(relicIcons[i], relic);
+            relicOfferTargets[i].SetRelic(relic);
+            relicOffers[i].gameObject.SetActive(relic != null);
         }
         removeButton.GetComponentInChildren<TMP_Text>().text = shop.CardRemovalUsed
             ? "카드 제거 · 이용 완료" : $"카드 제거 · {run.CardRemovalPrice}골드";
@@ -215,56 +221,19 @@ public class ShopUI : MonoBehaviour
         previewToggle.targetGraphic = background; previewToggle.graphic = check;
         Text(toggleRoot, "Caption", "강화 적용시", new Vector2(40, 0), new Vector2(260, 60));
         previewToggle.onValueChanged.AddListener(Preview);
-        relicDetail = Text(detailPanel.transform, "RelicDetail", "", new Vector2(0, 45), new Vector2(1050, 240), fontSize: 30);
         detailNote = Text(detailPanel.transform, "Note", "", new Vector2(0, 130), new Vector2(1300, 55), new Vector2(.5f, 0), 25);
         confirmButton = Button(detailPanel.transform, "Confirm", "", new Vector2(-200, 60), Confirm, new Vector2(.5f, 0), 360);
-        detailBackButton = Button(detailPanel.transform, "Back", "돌아가기 (ESC)", new Vector2(200, 60),
+        Button(detailPanel.transform, "Back", "돌아가기 (ESC)", new Vector2(200, 60),
             CloseDetail, new Vector2(.5f, 0), 320);
         detailPanel.SetActive(false);
     }
-    private void SelectOffer(int index)
-    {
-        if (!adventure.IsShopping || adventure.CurrentShop.IsSold(index)) return;
-        selectedOffer = index; selectedRemoval = null;
-        ShowDetail(new CardInstance(adventure.CurrentShop.Cards[index]));
-    }
     private void SelectRemoval(CardInstance card)
     {
-        selectedRemoval = card; selectedOffer = -1;
-        ShowDetail(card);
-    }
-    private void ShowDetail(CardInstance card)
-    {
-        selectedRelicOffer = -1;
+        selectedRemoval = card;
         previewCard = card;
-        SetRelicDetailMode(false);
         previewToggle.SetIsOnWithoutNotify(card.IsUpgraded); previewToggle.interactable = card.CanUpgrade;
         Preview(previewToggle.isOn);
         OpenDetailPanel();
-    }
-
-    private void SelectRelicOffer(int index)
-    {
-        if (!adventure.IsShopping) return;
-        RelicData relic = adventure.CurrentShop.GetRelic(index);
-        if (relic == null || adventure.Run.OwnsRelic(relic)) return;
-        selectedOffer = -1; selectedRemoval = null; previewCard = null;
-        selectedRelicOffer = index;
-        SetRelicDetailMode(true);
-        relicDetail.text = $"<size=42><color=#F4C778>{relic.DisplayName}</color></size>\n\n{relic.GetEffectDescription()}";
-        OpenDetailPanel();
-    }
-
-    private void SetRelicDetailMode(bool showRelic)
-    {
-        relicDetail.gameObject.SetActive(showRelic);
-        detailCard.transform.parent.gameObject.SetActive(!showRelic);
-        previewToggle.gameObject.SetActive(!showRelic);
-
-        float buttonY = showRelic ? 370 : 60;
-        ((RectTransform)confirmButton.transform).anchoredPosition = new Vector2(-200, buttonY);
-        ((RectTransform)detailBackButton.transform).anchoredPosition = new Vector2(200, buttonY);
-        detailNote.rectTransform.anchoredPosition = new Vector2(0, showRelic ? -70 : -390);
     }
 
     private void OpenDetailPanel()
@@ -282,40 +251,22 @@ public class ShopUI : MonoBehaviour
     }
     private void RefreshDetailAction()
     {
-        if (selectedRelicOffer >= 0)
-        {
-            SetConfirmation("구매 확정", adventure.CurrentShop.RelicPrice, "",
-                adventure.CanBuyShopRelic(selectedRelicOffer));
-        }
-        else if (selectedRemoval != null)
-        {
-            SetConfirmation("제거 확정", adventure.Run.CardRemovalPrice,
-                "확정하면 선택한 카드 한 장을 덱에서 제거합니다.");
-        }
-        else
-        {
-            SetConfirmation("구매 확정", adventure.CurrentShop.Price(selectedOffer),
-                "확정하면 현재 카드를 구매합니다. 강화 체크는 미리보기입니다.");
-        }
+        int price = adventure.Run.CardRemovalPrice;
+        int gold = adventure.Run.Gold;
+        confirmButton.GetComponentInChildren<TMP_Text>().text = $"제거 확정 · {price}골드";
+        confirmButton.interactable = gold >= price;
+        detailNote.text = gold < price ? $"골드가 부족합니다. · 보유 {gold}골드"
+            : "확정하면 선택한 카드 한 장을 덱에서 제거합니다.";
     }
 
-    private void SetConfirmation(string label, int price, string note, bool available = true)
-    {
-        int gold = adventure.Run.Gold;
-        confirmButton.GetComponentInChildren<TMP_Text>().text = $"{label} · {price}골드";
-        confirmButton.interactable = available && gold >= price;
-        detailNote.text = gold < price ? $"골드가 부족합니다. · 보유 {gold}골드" : note;
-    }
     private void Confirm()
     {
         if (selectedRemoval != null) adventure.RemoveShopCard(selectedRemoval);
-        else if (selectedOffer >= 0) adventure.BuyShopCard(selectedOffer);
-        else if (selectedRelicOffer >= 0) adventure.BuyShopRelic(selectedRelicOffer);
     }
     private void CloseDetail()
     {
         if (detailPanel != null) detailPanel.SetActive(false);
-        selectedRemoval = null; previewCard = null; selectedOffer = -1; selectedRelicOffer = -1;
+        selectedRemoval = null; previewCard = null;
     }
     public bool HandleBack()
     {

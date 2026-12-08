@@ -731,9 +731,7 @@ public static class MapValidation
             && offer.Relic == remaining && run.Relics.Count == relicCount && run.Gold == gold,
             "Elite victory offers gold, an unowned relic and a card without granting them");
         var relicButton = Find<BattleRewardUI>().transform.Find("RewardSummary/RewardRelic").GetComponent<Button>();
-        var relicLabel = relicButton.transform.Find("RewardRelicText").GetComponent<TMP_Text>();
-        Expect(relicButton.gameObject.activeInHierarchy && relicLabel.text.Contains(remaining.DisplayName),
-            "The victory screen identifies the offered relic");
+        ExpectRelicIconAndTooltip(relicButton, Find<BattleRewardUI>().transform, remaining);
 
         relicButton.onClick.Invoke();
         relicButton.onClick.Invoke();
@@ -851,6 +849,21 @@ public static class MapValidation
         Expect(!tooltip.gameObject.activeSelf, "Leaving the current relic hides the tooltip");
     }
 
+    private static void ExpectRelicIconAndTooltip(Button button, Transform screen, RelicData relic)
+    {
+        var icon = button.transform.Find("Icon").GetComponent<Image>();
+        Expect(button.gameObject.activeInHierarchy && icon.sprite == relic.Icon && icon.sprite != null,
+            "The offered relic uses its icon");
+        var target = button.GetComponent<RelicTooltipTarget>();
+        target.OnPointerEnter(null);
+        Transform tooltip = screen.Find("RelicOfferTooltip");
+        Expect(tooltip.gameObject.activeInHierarchy
+            && tooltip.Find("Title").GetComponent<TMP_Text>().text == relic.DisplayName
+            && tooltip.Find("Description").GetComponent<TMP_Text>().text == relic.GetEffectDescription(),
+            "Hover shows the relic name and full effect");
+        target.OnPointerExit(null);
+    }
+
     private static TMP_Text MapGoldText()
     {
         if (!Find<UIScreenFlowController>().HasCommonHUD)
@@ -882,24 +895,23 @@ public static class MapValidation
         var inventory = adventure.CurrentShop;
         Transform relicRow = shop.transform.Find("ShopOffers/RelicOffers");
         Expect(inventory.Relics.Count == ShopInventory.RelicCount && inventory.Relics.All(relic => !run.OwnsRelic(relic))
-            && relicRow.GetComponentsInChildren<Button>().Count(offerButton => offerButton.interactable) == 3,
+            && relicRow.GetComponentsInChildren<Button>().Length == ShopInventory.RelicCount,
             "The shop shows three unowned relics");
         int relicIndex = Array.FindIndex(inventory.Relics.ToArray(), relic => relic.FirstTurnEnergy > 0);
         Button relicButton = relicRow.Find("RelicOffer" + relicIndex).GetComponent<Button>();
         RelicData relicReward = inventory.GetRelic(relicIndex);
+        ExpectRelicIconAndTooltip(relicButton, shop.transform, relicReward);
+        Expect(!relicButton.interactable, "The relic remains readable with insufficient gold");
         relicButton.onClick.Invoke();
-        TMP_Text detail = shop.transform.Find("ShopCardDetail/RelicDetail").GetComponent<TMP_Text>();
-        Expect(detail.gameObject.activeInHierarchy && detail.text.Contains(relicReward.GetEffectDescription())
-            && !shop.ConfirmButton.interactable && !adventure.BuyShopRelic(relicIndex) && run.Gold == 0
-            && !run.OwnsRelic(relicReward), "The relic effect is readable before purchase and insufficient funds are rejected");
-        Expect(shop.HandleBack(), "The relic detail closes back to the shop");
+        Expect(run.Gold == 0 && !run.OwnsRelic(relicReward), "An unaffordable relic cannot be purchased");
         run.AddGold(250);
         flow.ShowPauseScreen(); flow.ResumeGame();
         Expect(ReferenceEquals(adventure.CurrentShop, inventory) && shop.gameObject.activeInHierarchy,
             "pause and resume preserve shop inventory");
         int cards = run.MasterDeck.Cards.Count;
-        shop.OfferViews[inventory.DiscountIndex].GetComponent<Button>().onClick.Invoke();
-        shop.ConfirmButton.onClick.Invoke();
+        Button discountedCard = shop.OfferViews[inventory.DiscountIndex].GetComponent<Button>();
+        discountedCard.onClick.Invoke();
+        discountedCard.onClick.Invoke();
         Expect(run.Gold == 225 && run.MasterDeck.Cards.Count == cards + 1
             && inventory.IsSold(inventory.DiscountIndex), "discounted shop purchase updates gold, deck and stock");
         Button remove = shop.transform.Find("ShopOffers/RemoveCard").GetComponent<Button>();
@@ -916,9 +928,7 @@ public static class MapValidation
         int goldBeforeRelic = run.Gold;
         int relicsBefore = run.Relics.Count;
         relicButton.onClick.Invoke();
-        Expect(shop.ConfirmButton.interactable, "The shop enables confirmation when the player can pay");
-        shop.ConfirmButton.onClick.Invoke();
-        shop.ConfirmButton.onClick.Invoke();
+        relicButton.onClick.Invoke();
         Expect(run.Gold == goldBeforeRelic - inventory.RelicPrice && run.Relics.Count == relicsBefore + 1
             && run.OwnsRelic(relicReward) && !adventure.BuyShopRelic(relicIndex)
             && !relicButton.interactable && relicButton.GetComponentInChildren<TMP_Text>().text == "품절",
