@@ -41,12 +41,28 @@ Unity 6와 C#으로 만든 턴제 덱빌딩 로그라이크입니다. 플레이�
 
 제출 전에는 Unity의 **Tools → Battle → Validate Card Drag Cancel**과 **Tools → Map → Validate Adventure**를 실행합니다. 맵 검증에서는 보물 보상 중복 지급 방지와 지도 복귀 후 진행을 확인합니다. 실제 빌드에서는 대표 시연, 보스 결과 화면, 볼륨·전체화면 설정의 재실행 후 복원을 확인합니다.
 
-**현재 검증 범위** — 프로젝트가 요구하는 Unity는 `6000.6.9f1`이며, 로컬에서 확인한 설치 버전은 `6000.1.0f1`입니다. 이번 문서는 소스와 검증 코드를 확인했으며, 에디터 테스트·플레이·빌드 실행 결과는 미기록 상태입니다.
+**현재 검증 범위** — Unity `6000.6.9f1`에서 Windows x64 빌드가 오류 없이 완료됐습니다. 제출 ZIP을 새 폴더에 풀고 실행해 타이틀에서 첫 전투 진입까지 확인했습니다. 드래그 취소 동시 입력 재검증과 보스 결과 화면의 확인 결과는 아직 기록하지 않았습니다.
 
 ## 4. 실행과 제출
 
+### Windows 실행 빌드
+
+1. `GameUIUXLab_Windows_x64.zip`을 새 폴더에 압축 해제합니다.
+2. 압축을 푼 폴더에서 `GameUIUXLab.exe`를 실행합니다.
+3. 타이틀에서 **플레이 → 일반 → 플레이하기**를 선택합니다. 지도에서 전투 노드를 클릭하고, 공격 카드를 적 위로 드래그합니다. **턴 종료** 버튼으로 적의 행동과 다음 손패를 확인할 수 있습니다.
+
+| 항목 | 내용 |
+| --- | --- |
+| 제출 파일 | `GameUIUXLab_Windows_x64.zip` (약 94 MB) |
+| 빌드 플랫폼 | Windows 64비트 (x64) |
+| Unity 버전 | `6000.6.9f1` |
+| 시작 씬 | `Assets/Scenes/CardGame.unity` |
+| 확인한 실행 환경 | Windows 25H2 (OS 빌드 `26200.9974`) |
+
+### 소스와 제출 자료
+
 - **에디터 실행** — Unity Hub에서 Unity `6000.6.9f1`로 `GameUIUXLab`을 엽니다. `Assets/Scenes/CardGame.unity`를 열고 Play를 누릅니다.
-- **빌드 준비** — 현재 공용 씬 목록에 `CardGame.unity`가 빠져 있습니다. Build Profiles에서 제출 플랫폼을 선택하고 이 씬을 활성화한 뒤 빌드합니다.
+- **소스에서 다시 빌드** — Unity의 **File → Build Profiles**에서 Windows x64를 선택하고, **Scene List**에 `Assets/Scenes/CardGame.unity`를 추가해 활성화한 뒤 빌드합니다.
 - **제출 파일** — 실행 파일과 동반 파일, 소스의 `Assets`(메타파일 포함)·`Packages`·`ProjectSettings`·`Design`, 이 보고서를 포함합니다. 새 폴더에 압축을 풀어 실행하고, 빌드·소스·보고서 버전과 제출 링크 권한을 확인합니다.
 - **확인한 소스** — `rodollp/UGUI`, 브랜치 `codex/slay-style-battle-20261111`, [확인한 커밋의 프로젝트 소스 (adee5e8)](https://github.com/rodollp/UGUI/tree/adee5e83142096925ba9bcdd4abb61ecf90fd65b/GameUIUXLab).
 
@@ -56,5 +72,4 @@ Unity 6와 C#으로 만든 턴제 덱빌딩 로그라이크입니다. 플레이�
 - **본인 작업** — 대상 지정 시각 효과, 유물 보상과 상점 조작 방식의 개선 방향을 정하고 Windows 제출용 빌드를 생성했습니다. [직접 작성·수정한 파일과 메서드, 직접 플레이로 확인한 범위]
 - **생성형 AI 활용** — Codex의 도움을 받아 카드 사용 코드 흐름을 분석하고 보고서를 정리했습니다. Codex는 `CardTargetArrow.Show()`의 대상 강조, `BattleRewardUI`의 유물 아이콘과 툴팁 연결, `ShopUI`의 카드·유물 즉시 구매, 관련 `MapValidation` 검증 코드 수정에 사용했습니다.
 - **자료 출처** — TextMesh Pro와 프로젝트에 포함된 Pretendard를 사용했습니다. 한글 폰트 구성은 `Design/KoreanFont.md`에 기록되어 있습니다. [이미지·수업 코드·외부 코드의 출처, 라이선스와 활용 범위]
-- **빌드 정보** — [파일명, 실행 경로, 빌드 플랫폼, 확인한 OS와 버전]
-- **실제 검증 결과** — [검증 날짜, 동시 입력 재현 결과, 대표 시연 결과, 남은 문제와 미확인 환경]
+- **추가 검증 기록** — [검증 날짜, 동시 입력 재현 결과, 승리 보상과 지도 복귀 확인 결과, 남은 문제와 미확인 환경]
