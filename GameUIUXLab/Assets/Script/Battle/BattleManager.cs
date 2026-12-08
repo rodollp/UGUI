@@ -120,7 +120,6 @@ public class BattleManager : MonoBehaviour
             enemy.name = entry.Data.EnemyName;
             if (enemy.GetComponentInChildren<BattleSpriteMotion>() is BattleSpriteMotion motion)
                 motion.Bind(enemy.Status);
-            enemy.LogPatternSource();
             enemies.Add(enemy);
             enemy.Status.OnDead += HandleEnemyDead;
             enemy.Status.OnStatusChanged += NotifyChanged;

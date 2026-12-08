@@ -4,7 +4,6 @@ using UnityEngine;
 public class Enemy : MonoBehaviour
 {
     [SerializeField] private EnemyData enemyData;
-    [SerializeField] private bool logPatternTurns;
     [SerializeField] private HealthBarUI healthBarUI;
 
     private EnemyStatus enemyStatus;
@@ -59,7 +58,6 @@ public class Enemy : MonoBehaviour
             currentPatternStep = index + 1;
             Intent = index < 0 ? new EnemyAction() : actions[index] ?? new EnemyAction();
         }
-        LogPattern("예고");
         OnIntentChanged?.Invoke();
     }
 
@@ -67,8 +65,6 @@ public class Enemy : MonoBehaviour
     {
         if (Status == null || Status.IsDead || player == null || player.IsDead || Intent == null)
             return;
-
-        LogPattern("실행", player);
 
         // 방어도는 소유자의 다음 턴 시작에 사라집니다.
         Status.ResetBlock();
@@ -90,29 +86,6 @@ public class Enemy : MonoBehaviour
                     Status.DealAttackDamage(player, Intent.Amount);
                 break;
         }
-    }
-
-    // 최종 EncounterData가 적용된 뒤 호출하여 프리팹 기본 데이터와 혼동하지 않게 합니다.
-    [System.Diagnostics.Conditional("UNITY_EDITOR")]
-    public void LogPatternSource()
-    {
-#if UNITY_EDITOR
-        string path = UnityEditor.AssetDatabase.GetAssetPath(enemyData);
-        int count = enemyData.Actions == null ? 0 : enemyData.Actions.Length;
-        Debug.Log($"[EnemyPattern] {name} / 데이터: {path} / 패턴 수: {count}", this);
-        if (count == 0)
-            Debug.LogWarning("[EnemyPattern] Actions가 비어 있어 기본 공격 6을 사용합니다.", this);
-#endif
-    }
-
-    [System.Diagnostics.Conditional("UNITY_EDITOR")]
-    private void LogPattern(string phase, PlayerStatus player = null)
-    {
-#if UNITY_EDITOR
-        if (!logPatternTurns) return;
-        Debug.Log($"[EnemyPattern] {name} / {phase} / 단계 {currentPatternStep} / " +
-            GetIntentDescription(player), this);
-#endif
     }
 }
 
