@@ -14,6 +14,9 @@ public class HealthBarUI : MonoBehaviour
     private CreatureStatus status;
     private bool showDebuffs = true;
     private PlayerBuffView playerBuffs;
+    private (int Current, int Max)? displayedHealth;
+    private int? displayedBlock;
+    private (int Vulnerable, int Weak, int Frail)? displayedDebuffs;
 
     public void Initialize(CreatureStatus targetStatus)
     {
@@ -21,6 +24,9 @@ public class HealthBarUI : MonoBehaviour
             status.OnStatusChanged -= RefreshUI;
 
         status = targetStatus;
+        displayedHealth = null;
+        displayedBlock = null;
+        displayedDebuffs = null;
         EnsureDebuffText();
         if (status is PlayerStatus && hpText != null)
             playerBuffs ??= new PlayerBuffView(hpText, debuffText.rectTransform);
@@ -44,21 +50,21 @@ public class HealthBarUI : MonoBehaviour
         RefreshDebuffs();
         playerBuffs?.Refresh(status as PlayerStatus);
 
-        // 체력 표시
-        hpFill.fillAmount = status.MaxHp > 0
-            ? (float)status.CurrentHp / status.MaxHp
-            : 0f;
-
-        hpText.text = $"{status.CurrentHp} / {status.MaxHp}";
-
-        // 방어도 표시
-        bool hasBlock = status.CurrentBlock > 0;
-
-        blockGroup.SetActive(hasBlock);
-
-        if (hasBlock)
+        var health = (Current: status.CurrentHp, Max: status.MaxHp);
+        if (displayedHealth != health)
         {
-            blockText.text = status.CurrentBlock.ToString();
+            displayedHealth = health;
+            hpFill.fillAmount = health.Max > 0 ? (float)health.Current / health.Max : 0f;
+            hpText.text = $"{health.Current} / {health.Max}";
+        }
+
+        int block = status.CurrentBlock;
+        if (displayedBlock != block)
+        {
+            displayedBlock = block;
+            bool hasBlock = block > 0;
+            if (blockGroup.activeSelf != hasBlock) blockGroup.SetActive(hasBlock);
+            if (hasBlock) blockText.text = block.ToString();
         }
     }
 
@@ -72,8 +78,17 @@ public class HealthBarUI : MonoBehaviour
     private void RefreshDebuffs()
     {
         if (debuffText == null) return;
-        if (showDebuffs) debuffText.text = status?.GetDebuffDescription(includeTurnUnit: true) ?? string.Empty;
-        debuffText.gameObject.SetActive(showDebuffs && debuffText.text.Length > 0);
+        if (showDebuffs)
+        {
+            var debuffs = (status?.VulnerableTurns ?? 0, status?.WeakTurns ?? 0, status?.FrailTurns ?? 0);
+            if (displayedDebuffs != debuffs)
+            {
+                displayedDebuffs = debuffs;
+                debuffText.text = status?.GetDebuffDescription(includeTurnUnit: true) ?? string.Empty;
+            }
+        }
+        bool visible = showDebuffs && debuffText.text.Length > 0;
+        if (debuffText.gameObject.activeSelf != visible) debuffText.gameObject.SetActive(visible);
     }
 
     private void EnsureDebuffText()

@@ -10,19 +10,25 @@ public class RunMapUI : MonoBehaviour
     [SerializeField] private Button nodeTemplate;
     [SerializeField] private TMP_Text titleText;
     [SerializeField] private TMP_Text statusText;
+    [SerializeField] private bool useCommonHUD;
     private const float RowSpacing = 126f;
     private const float IconSize = 68f;
     private ScrollRect scroll;
+    private const int RoutesPerGraphic = 100;
+    private readonly List<MapPathGraphic> pathGraphics = new();
     private int shownVersion = -1;
     private int focusedRow = -1;
     private RunMap builtMap;
-    private (MapNode, MapNode, bool, bool) displayedMapState;
+    private (MapNode, MapNode, MapNode, bool, bool) displayedMapState;
     private bool isPreview;
-    private Button returnTitleButton;
     private Button closePreviewButton;
+    private Button reopenRewardsButton;
     private readonly List<NodeView> nodeViews = new List<NodeView>();
     private readonly List<PathView> pathViews = new List<PathView>();
-    private (int Hp, int MaxHp, int Gold, int Cards) displayedStatus = (-1,-1,-1,-1);
+    private (int Gold, int Cards) displayedStatus = (-1, -1);
+    private TMP_Text goldValue;
+    private MapHealthView healthView;
+    private RelicBarView relicBar;
     private bool? displayedComplete;
     private sealed class NodeView
     {
@@ -34,28 +40,29 @@ public class RunMapUI : MonoBehaviour
     private sealed class PathView
     {
         public MapNode From, To;
-        public readonly List<Image> Marks = new List<Image>();
-        public bool Completed;
+        public PathStyle Style;
     }
+    private enum PathStyle { Planned, Available, Completed }
     private static readonly Color Ink = new Color(.20f,.17f,.14f);
-    private static readonly Color Gold = new Color(.54f,.29f,.08f);
+    private static readonly Color PlannedPath = new Color32(104, 95, 80, 255);
+    private static readonly Color AvailablePath = new Color32(23, 88, 81, 255);
+    private static readonly Color CompletedPath = new Color32(138, 77, 36, 255);
     public bool HasMap => adventure.Run.HasMap;
 
-    public bool TryShowPreview(UnityEngine.Events.UnityAction close)
+    public bool TryShowPreview(UnityEngine.Events.UnityAction close, string closeLabel)
     {
         if (closePreviewButton == null)
         {
-            Transform exit = transform.Find("ReturnTitle");
-            if (exit == null || !exit.TryGetComponent(out returnTitleButton)) return false;
-            closePreviewButton = Instantiate(returnTitleButton, transform);
+            Transform templateObject = transform.Find("MapActionButtonTemplate");
+            if (templateObject == null || !templateObject.TryGetComponent(out Button template)) return false;
+            closePreviewButton = Instantiate(template, transform);
             closePreviewButton.name = "CloseMapPreview";
             closePreviewButton.onClick = new Button.ButtonClickedEvent();
             closePreviewButton.onClick.AddListener(close);
-            closePreviewButton.GetComponentInChildren<TMP_Text>(true).text = "전투로 (ESC)";
         }
+        closePreviewButton.GetComponentInChildren<TMP_Text>(true).text = closeLabel;
         isPreview = true;
         focusedRow = -1;
-        returnTitleButton.gameObject.SetActive(false);
         closePreviewButton.gameObject.SetActive(true);
         return true;
     }
@@ -64,7 +71,27 @@ public class RunMapUI : MonoBehaviour
     {
         isPreview = false;
         closePreviewButton.gameObject.SetActive(false);
-        returnTitleButton.gameObject.SetActive(true);
+    }
+
+    private void Awake()
+    {
+        if (useCommonHUD) return;
+        const float panelGap = 12f;
+        var relicPosition = new Vector2(50, -38);
+        var healthPosition = relicPosition + Vector2.down * (RelicBarView.BarHeight + panelGap);
+        relicBar = new RelicBarView(statusText, relicPosition, tooltipGap: MapHealthView.Height + 2 * panelGap);
+        healthView = new MapHealthView(statusText, healthPosition);
+
+        goldValue = Instantiate(statusText, transform);
+        goldValue.name = "MapGold";
+        goldValue.color = CompletedPath;
+        goldValue.fontSize = 23;
+        goldValue.alignment = TextAlignmentOptions.MidlineLeft;
+        goldValue.raycastTarget = false;
+        RectTransform goldRect = goldValue.rectTransform;
+        goldRect.anchorMin = goldRect.anchorMax = goldRect.pivot = Vector2.up;
+        goldRect.anchoredPosition = healthPosition + new Vector2(250, -5);
+        goldRect.sizeDelta = new Vector2(270, 38);
     }
 
     private void OnEnable()
@@ -77,6 +104,7 @@ public class RunMapUI : MonoBehaviour
     {
         adventure.Run.OnMapChanged -= Refresh;
         adventure.Run.OnGoldChanged -= RefreshStatus;
+        healthView?.Bind(null);
     }
 
     private Vector2 Position(MapNode node, int rows)
@@ -98,7 +126,7 @@ public class RunMapUI : MonoBehaviour
             rect.anchorMin = graphRoot.anchorMin; rect.anchorMax = graphRoot.anchorMax;
             rect.pivot = graphRoot.pivot; rect.anchoredPosition = graphRoot.anchoredPosition;
             rect.sizeDelta = graphRoot.sizeDelta;
-            viewport.GetComponent<Image>().color = new Color(0,0,0,0);
+            viewport.GetComponent<Image>().color = Color.clear;
             graphRoot.SetParent(rect, false);
             graphRoot.anchorMin = graphRoot.anchorMax = graphRoot.pivot = new Vector2(.5f,.5f);
             scroll = viewport.GetComponent<ScrollRect>();
@@ -106,13 +134,11 @@ public class RunMapUI : MonoBehaviour
             scroll.horizontal = false; scroll.vertical = true;
             scroll.movementType = ScrollRect.MovementType.Clamped;
             scroll.scrollSensitivity = 45;
-            var background = GetComponent<Image>();
-            if (background != null) background.color = new Color(.85f,.80f,.68f);
-            titleText.color = statusText.color = Ink;
+
             Transform hint = transform.Find("Hint");
             if (hint != null && hint.TryGetComponent<TMP_Text>(out var hintText))
             {
-                hintText.text = "휠 / 드래그로 지도 이동 · 작은 뿔: 전투 · 큰 뿔: 정예 · ?: 전투 또는 사건 · 모닥불: 휴식 · 가게: 상점";
+                hintText.text = "휠 / 드래그로 지도 이동 · 청록색: 다음 길 · 구리색: 지나온 길";
                 hintText.color = Ink;
                 hintText.enableAutoSizing = true; hintText.fontSizeMin = 15; hintText.fontSizeMax = 23;
             }
@@ -122,26 +148,40 @@ public class RunMapUI : MonoBehaviour
 
     public void Refresh()
     {
+        RefreshRewardButton();
         RunManager run = adventure.Run;
+        healthView?.Bind(run.HasMap ? run.PlayerStatus : null);
         if (!run.HasMap || run.PlayerStatus == null) return;
+        relicBar?.Refresh(run);
         RefreshStatus();
         bool rebuilt = !ReferenceEquals(builtMap, run.Map);
         if (rebuilt) BuildMap(run);
-        var mapState = (run.Map.LastCompletedNode, run.Map.ActiveNode, run.PlayerStatus.IsDead, isPreview);
+        var mapState = (run.Map.LastCompletedNode, run.Map.ActiveNode, adventure.ReopenableTreasure,
+            run.PlayerStatus.IsDead, isPreview);
         if (!rebuilt && displayedMapState.Equals(mapState) && focusedRow >= 0) return;
         displayedMapState = mapState;
         foreach (NodeView view in nodeViews) UpdateNode(view, run);
-        foreach (PathView view in pathViews)
+        for (int i = 0; i < pathViews.Count; i++)
         {
-            bool completedPath = view.From.Completed && view.To.Completed;
-            if (view.Completed == completedPath) continue;
-            view.Completed = completedPath;
-            foreach (Image mark in view.Marks)
-                mark.color = completedPath ? Gold : new Color(.35f,.30f,.24f,.45f);
+            PathView view = pathViews[i];
+            bool nextPath = view.From == run.Map.LastCompletedNode
+                && (view.To == run.Map.ActiveNode || (!run.PlayerStatus.IsDead && run.Map.CanEnter(view.To.Id)));
+            PathStyle style = view.From.Completed && view.To.Completed ? PathStyle.Completed
+                : nextPath ? PathStyle.Available : PathStyle.Planned;
+            if (view.Style == style) continue;
+            view.Style = style;
+            Color color = style switch
+            {
+                PathStyle.Completed => CompletedPath,
+                PathStyle.Available => AvailablePath,
+                _ => PlannedPath
+            };
+            Vector2 dashSize = style == PathStyle.Planned ? new Vector2(12, 4) : new Vector2(14, 6);
+            pathGraphics[i / RoutesPerGraphic].SetRouteStyle(i % RoutesPerGraphic, dashSize, color);
         }
 
         int row = run.Map.IsComplete ? run.Map.Rows - 1 : (run.Map.LastCompletedNode?.Row + 1 ?? 0);
-        if (isPreview && run.Map.ActiveNode != null) row = run.Map.ActiveNode.Row;
+        if (isPreview) row = (run.Map.ActiveNode ?? run.Map.LastCompletedNode)?.Row ?? 0;
         if (shownVersion != run.RunVersion || focusedRow != row)
         {
             shownVersion = run.RunVersion; focusedRow = row;
@@ -153,15 +193,33 @@ public class RunMapUI : MonoBehaviour
         }
     }
 
+    private void RefreshRewardButton()
+    {
+        bool canReopen = !isPreview && adventure.CanReopenRewards;
+        if (canReopen && reopenRewardsButton == null)
+        {
+            Transform templateObject = transform.Find("MapActionButtonTemplate");
+            if (templateObject == null || !templateObject.TryGetComponent(out Button template)) return;
+
+            reopenRewardsButton = Instantiate(template, transform);
+            reopenRewardsButton.name = "ReopenRewards";
+            reopenRewardsButton.onClick = new Button.ButtonClickedEvent();
+            reopenRewardsButton.onClick.AddListener(adventure.ReopenRewards);
+            reopenRewardsButton.GetComponentInChildren<TMP_Text>(true).text = "보상으로 돌아가기";
+        }
+        if (reopenRewardsButton != null) reopenRewardsButton.gameObject.SetActive(canReopen);
+    }
+
     private void RefreshStatus()
     {
         RunManager run = adventure.Run;
         if (!run.HasMap || run.PlayerStatus == null) return;
-        var status = (run.PlayerStatus.CurrentHp, run.PlayerStatus.MaxHp, run.Gold, run.MasterDeck.Cards.Count);
-        if (!displayedStatus.Equals(status))
+        var status = (run.Gold, Cards: run.MasterDeck.Cards.Count);
+        if (displayedStatus != status)
         {
             displayedStatus = status;
-            statusText.text = $"체력 {status.Item1}/{status.Item2}   ·   골드 {status.Item3}   ·   덱 {status.Item4}장";
+            if (goldValue != null) goldValue.text = $"골드 {status.Gold}";
+            statusText.text = $"덱 {status.Cards}장";
         }
         if (displayedComplete != run.IsRunComplete)
         {
@@ -178,16 +236,18 @@ public class RunMapUI : MonoBehaviour
             child.gameObject.SetActive(false);
             Destroy(child.gameObject);
         }
-        nodeViews.Clear(); pathViews.Clear();
+        nodeViews.Clear(); pathViews.Clear(); pathGraphics.Clear();
         builtMap = run.Map;
         foreach (MapNode node in run.Map.Nodes)
             foreach (int id in node.Outgoing) DrawPath(node, run.Map.Find(id), run.Map.Rows);
+        foreach (MapPathGraphic graphic in pathGraphics) graphic.SetVerticesDirty();
         foreach (MapNode node in run.Map.Nodes) DrawNode(node, run);
     }
 
     private void UpdateNode(NodeView view, RunManager run)
     {
-        bool available = isPreview ? view.Node == run.Map.ActiveNode : run.Map.CanEnter(view.Node.Id);
+        bool available = isPreview ? view.Node == run.Map.ActiveNode
+            : run.Map.CanEnter(view.Node.Id) || view.Node == adventure.ReopenableTreasure;
         bool completed = view.Node.Completed;
         bool interactable = !isPreview && available && !run.PlayerStatus.IsDead;
         if (view.Initialized && view.Available == available && view.Completed == completed
@@ -197,7 +257,7 @@ public class RunMapUI : MonoBehaviour
         view.Button.interactable = interactable;
         view.Icon.Kind = view.Node.Type; view.Icon.Unknown = view.Node.IsUnknown && !completed;
         view.Icon.Completed = completed; view.Icon.Available = available;
-        view.Icon.color = available || completed ? Gold : Ink;
+        view.Icon.color = completed ? CompletedPath : available ? AvailablePath : Ink;
         view.Icon.SetVerticesDirty();
     }
 
@@ -206,21 +266,21 @@ public class RunMapUI : MonoBehaviour
         Vector2 from = Position(node, rows), to = Position(target, rows);
         Vector2 direction = (to-from).normalized;
         from += direction * 43; to -= direction * 43;
-        int count = Mathf.Max(2, Mathf.CeilToInt((to-from).magnitude / 18));
-        var view = new PathView { From = node, To = target };
-        pathViews.Add(view);
-        for (int i=0; i<count; i++)
+        // Limit the vertices per Canvas mesh when a custom map has many floors.
+        if (pathViews.Count % RoutesPerGraphic == 0)
         {
-            var dash = new GameObject("Path", typeof(RectTransform), typeof(Image));
-            var rect = dash.GetComponent<RectTransform>(); rect.SetParent(graphRoot,false);
-            rect.anchorMin = rect.anchorMax = new Vector2(.5f,.5f);
-            rect.anchoredPosition = Vector2.Lerp(from,to,(i+.5f)/count);
-            rect.sizeDelta = new Vector2(8,2.5f);
-            rect.localRotation = Quaternion.Euler(0,0,Mathf.Atan2(direction.y,direction.x)*Mathf.Rad2Deg);
-            var mark = dash.GetComponent<Image>(); mark.raycastTarget = false;
-            mark.color = new Color(.35f,.30f,.24f,.45f);
-            view.Marks.Add(mark);
+            var graphic = new GameObject("MapPaths", typeof(RectTransform), typeof(MapPathGraphic))
+                .GetComponent<MapPathGraphic>();
+            graphic.raycastTarget = false;
+            RectTransform rect = graphic.rectTransform;
+            rect.SetParent(graphRoot, false);
+            rect.anchorMin = Vector2.zero;
+            rect.anchorMax = Vector2.one;
+            rect.offsetMin = rect.offsetMax = Vector2.zero;
+            pathGraphics.Add(graphic);
         }
+        pathGraphics[^1].AddRoute(from, to, new Vector2(12, 4), PlannedPath);
+        pathViews.Add(new PathView { From = node, To = target });
     }
 
     private void DrawNode(MapNode node, RunManager run)

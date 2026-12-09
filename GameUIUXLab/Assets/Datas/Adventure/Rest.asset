@@ -13,6 +13,7 @@ MonoBehaviour:
   m_Name: Rest
   m_EditorClassIdentifier: Assembly-CSharp::MapEventData
   Title: "\uC870\uC6A9\uD55C \uC57C\uC601\uC9C0"
+  Illustration: {fileID: 21300000, guid: 3825db2eb8524b808e522965e80b0bdd, type: 3}
   Description: "\uBAA8\uB2E5\uBD88\uC758 \uC628\uAE30\uAC00 \uB0A8\uC544 \uC788\uC2B5\uB2C8\uB2E4. \uB2E4\uC74C \uC2F8\uC6C0\uC744 \uC55E\uB450\uACE0 \uC26C\uC5B4 \uAC08 \uC218 \uC788\uC2B5\uB2C8\uB2E4."
   Choices:
   - Label: "\uD734\uC2DD\uD55C\uB2E4 \xB7 \uCD5C\uB300 \uCCB4\uB825\uC758 30% \uD68C\uBCF5"

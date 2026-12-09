@@ -20,6 +20,15 @@ public abstract class CreatureStatus
 
     public event Action OnStatusChanged;
     public event Action OnDead;
+    internal event Action OnAttackStarted;
+    internal event Action OnDebuffCastStarted;
+    internal event Action OnCardBlockGained;
+    internal event Action<bool> OnDamageReceived;
+
+    internal void NotifyAttackStarted() => OnAttackStarted?.Invoke();
+    internal void NotifyDebuffCastStarted() => OnDebuffCastStarted?.Invoke();
+
+    protected void NotifyStatusChanged() => OnStatusChanged?.Invoke();
 
     protected CreatureStatus(int maxHp)
     {
@@ -43,6 +52,8 @@ public abstract class CreatureStatus
         int remainingDamage = damage - blockedDamage;
 
         CurrentHp = Math.Max(0, CurrentHp - remainingDamage);
+
+        OnDamageReceived?.Invoke(remainingDamage == 0);
 
         OnStatusChanged?.Invoke();
 
@@ -147,10 +158,13 @@ public abstract class CreatureStatus
     }
 
     /// <summary>힘 → 약화와 취약의 배율 → 마지막에 한 번 내림. 방어도 차감 전 피해입니다.</summary>
-    public int CalculateAttackDamage(int baseDamage, CreatureStatus target = null)
+    public int CalculateAttackDamage(int baseDamage, CreatureStatus target = null) =>
+        CalculateAttackDamage(baseDamage, target, 0);
+
+    protected int CalculateAttackDamage(int baseDamage, CreatureStatus target, int bonusDamage)
     {
         if (IsDead || (target != null && target.IsDead)) return 0;
-        long amount = Math.Max(0L, (long)baseDamage + AttackPower);
+        long amount = Math.Max(0L, (long)baseDamage + AttackPower + bonusDamage);
         long divisor = 1;
         if (WeakTurns > 0) { amount *= 3; divisor *= 4; }
         if (target != null && target.VulnerableTurns > 0) { amount *= 3; divisor *= 2; }
@@ -171,7 +185,12 @@ public abstract class CreatureStatus
         return (int)Math.Min(int.MaxValue, amount);
     }
 
-    public void GainBlockFromCard(int baseBlock) => AddBlock(CalculateCardBlock(baseBlock));
+    public void GainBlockFromCard(int baseBlock)
+    {
+        int previousBlock = CurrentBlock;
+        AddBlock(CalculateCardBlock(baseBlock));
+        if (CurrentBlock > previousBlock) OnCardBlockGained?.Invoke();
+    }
 
     public void Heal(int amount)
     {

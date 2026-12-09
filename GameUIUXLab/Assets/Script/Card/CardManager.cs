@@ -6,7 +6,6 @@ public class CardManager : MonoBehaviour
     [Header("References")]
     [SerializeField] private PlayerHand playerHand;
     [SerializeField] private PlayHUD playHUD;
-    [SerializeField] private UIManager uiManager;
     [SerializeField] private RunManager runManager;
     [SerializeField] private TargetSelector targetSelector;
     [Header("Deck Settings")]
@@ -14,6 +13,9 @@ public class CardManager : MonoBehaviour
     [Header("Card Use Settings")]
     [SerializeField, Range(0f, 1f)] private float useHeightRatio = 0.35f;
 
+    private readonly Vector3[] healthBarCorners = new Vector3[4];
+    private Canvas handCanvas;
+    private Camera battleCamera;
     private BattleDeck battleDeck;
     private BattleManager battleManager;
     public bool IsResolvingCard { get; private set; }
@@ -21,6 +23,33 @@ public class CardManager : MonoBehaviour
     private void Awake()
     {
         playerHand.OnCardDropped += HandleCardDropped;
+        handCanvas = playerHand.GetComponentInParent<Canvas>();
+    }
+
+    private void LateUpdate()
+    {
+        if (battleDeck == null || handCanvas == null || !playerHand.isActiveAndEnabled) return;
+        if (battleCamera == null) battleCamera = Camera.main;
+        if (battleCamera == null) return;
+
+        float lowestHealthBar = float.PositiveInfinity;
+        foreach (Enemy enemy in battleManager.Enemies)
+        {
+            if (!battleManager.IsValidTarget(enemy)) continue;
+            RectTransform bar = enemy.HealthBarRect;
+            if (bar == null || !bar.gameObject.activeInHierarchy) continue;
+            bar.GetWorldCorners(healthBarCorners);
+            foreach (Vector3 corner in healthBarCorners)
+            {
+                Vector3 screen = battleCamera.WorldToScreenPoint(corner);
+                if (screen.z > 0 && screen.y > 0 && screen.y < Screen.height)
+                    lowestHealthBar = Mathf.Min(lowestHealthBar, screen.y);
+            }
+        }
+
+        Canvas rootCanvas = handCanvas.rootCanvas;
+        Camera uiCamera = rootCanvas.renderMode == RenderMode.ScreenSpaceOverlay ? null : rootCanvas.worldCamera;
+        playerHand.SetScreenCeiling(lowestHealthBar, uiCamera);
     }
 
     private void OnDestroy()
@@ -45,12 +74,13 @@ public class CardManager : MonoBehaviour
         if (battleDeck == null) return;
         PlayerStatus player = runManager.PlayerStatus;
         Func<Vector2, EnemyStatus> getPreviewTarget = GetDamagePreviewTarget;
+        Action onInsufficientEnergy = ShowEnergyShortfall;
         for (int i = 0; i < amount && playerHand.HasRoom; i++)
         {
             CardInstance card = battleDeck.Draw();
             if (card == null) break;
             bool previewsTarget = card.Version.TargetType is CardTargetType.Enemy or CardTargetType.AllEnemies;
-            playerHand.AddCard(card, player, previewsTarget ? getPreviewTarget : null);
+            playerHand.AddCard(card, player, previewsTarget ? getPreviewTarget : null, onInsufficientEnergy);
         }
         RefreshPileCounts();
     }
@@ -103,7 +133,7 @@ public class CardManager : MonoBehaviour
         PlayerStatus status = runManager.PlayerStatus;
         if (!status.CanUseEnergy(card.CurrentCost))
         {
-            if (uiManager != null) uiManager.ShowToast("에너지가 부족합니다.");
+            ShowEnergyShortfall();
             return;
         }
 
@@ -115,7 +145,7 @@ public class CardManager : MonoBehaviour
             {
                 playerHand.RemoveCard(cardUI);
                 CardEffectContext context = new CardEffectContext(status,
-                    targets.Length == 1 ? targets[0] : null, targets, DrawCards);
+                    targets.Length == 1 ? targets[0] : null, targets, DrawCards, version.CardName);
                 ExecuteEffects(version, context);
             });
         }
@@ -125,6 +155,12 @@ public class CardManager : MonoBehaviour
             RefreshPileCounts();
             battleManager.CheckBattleEnd();
         }
+    }
+
+    private void ShowEnergyShortfall()
+    {
+        if (battleManager != null && battleManager.CanPlayCards)
+            playHUD?.ShowEnergyShortfall();
     }
 
     private static void ExecuteEffects(CardVersion data, CardEffectContext context)

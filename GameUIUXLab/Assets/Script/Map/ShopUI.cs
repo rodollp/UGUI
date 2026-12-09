@@ -12,15 +12,21 @@ public class ShopUI : MonoBehaviour
     private Button removeButton, confirmButton;
     private readonly List<CardUI> offers = new();
     private readonly List<TMP_Text> prices = new();
+    private readonly Button[] relicOffers = new Button[ShopInventory.RelicCount];
+    private readonly RelicTooltipTarget[] relicOfferTargets = new RelicTooltipTarget[ShopInventory.RelicCount];
+    private readonly Image[] relicIcons = new Image[ShopInventory.RelicCount];
+    private readonly TMP_Text[] relicPrices = new TMP_Text[ShopInventory.RelicCount];
+    private RelicOfferTooltip relicTooltip;
     private readonly List<CardUI> removalViews = new();
     private GameObject removalPanel, detailPanel;
+    private static readonly Vector2 ShopContentSize = new Vector2(1500, 900);
+    private RectTransform shopContent;
     private RectTransform removalContent;
     private ScrollRect removalScroll;
     private CardUI detailCard;
     private Toggle previewToggle;
     private CardInstance selectedRemoval;
     private CardInstance previewCard;
-    private int selectedOffer = -1;
     private bool balancesDirty;
     public IReadOnlyList<CardUI> OfferViews => offers;
     public IReadOnlyList<CardUI> RemovalViews => removalViews;
@@ -29,24 +35,53 @@ public class ShopUI : MonoBehaviour
     public void Initialize(AdventureController controller, CardUI cardTemplate, TMP_Text textTemplate)
     {
         adventure = controller; template = cardTemplate; fontTemplate = textTemplate;
-        gameObject.AddComponent<Image>().color = new Color(.045f, .055f, .07f, 1);
+        gameObject.AddComponent<Image>().color = DungeonUiPalette.Shade;
         Stretch((RectTransform)transform, Vector2.zero, Vector2.zero);
-        Text(transform, "Title", "떠돌이 상점", new Vector2(0, -55), new Vector2(1000, 65), new Vector2(.5f, 1), 38);
-        wallet = Text(transform, "Wallet", "", new Vector2(0, -115), new Vector2(1000, 50), new Vector2(.5f, 1));
+        shopContent = Rect("ShopOffers", transform);
+        Place(shopContent, new Vector2(.5f, .5f), Vector2.zero, ShopContentSize);
+        FitShopContent();
+        Text(shopContent, "Title", "떠돌이 상점", new Vector2(0, -48), new Vector2(1000, 65), new Vector2(.5f, 1), 38).color = DungeonUiPalette.Copper;
+        wallet = Text(shopContent, "Wallet", "", new Vector2(0, -104), new Vector2(1000, 50), new Vector2(.5f, 1));
         for (int i = 0; i < ShopInventory.CardCount; i++)
         {
-            RectTransform slot = Rect("Offer" + i, transform);
-            Place(slot, new Vector2(.5f, .5f), new Vector2((i - 2) * 285, 80), new Vector2(260, 460));
-            CardUI view = Card(slot, new Vector2(0, 35));
-            int index = i; view.OnCardClicked += _ => SelectOffer(index);
+            RectTransform slot = Rect("Offer" + i, shopContent);
+            Place(slot, new Vector2(.5f, .5f), new Vector2((i - 2) * 252, 132), new Vector2(236, 320));
+            CardUI view = Card(slot, Vector2.zero, scale: .72f);
+            int index = i; view.OnCardClicked += _ => adventure.BuyShopCard(index);
             offers.Add(view);
-            prices.Add(Text(slot, "Price", "", new Vector2(0, -200), new Vector2(280, 90)));
+            prices.Add(Text(slot, "Price", "", new Vector2(0, -192), new Vector2(236, 72)));
         }
-        message = Text(transform, "Message", "", new Vector2(0, 245), new Vector2(1500, 60), new Vector2(.5f, 0), 26);
-        removeButton = Button(transform, "RemoveCard", "", new Vector2(0, 155), OpenRemoval, new Vector2(.5f, 0), 460);
-        Button(transform, "LeaveShop", "상점 나가기", new Vector2(0, 65), adventure.LeaveShop, new Vector2(.5f, 0));
+        relicTooltip = new RelicOfferTooltip((RectTransform)transform, fontTemplate);
+        var relicRow = Rect("RelicOffers", shopContent);
+        Place(relicRow, new Vector2(.5f, 0), new Vector2(0, 294), new Vector2(1400, 82));
+        Text(relicRow, "Heading", "유물", new Vector2(-600, 0), new Vector2(100, 60), fontSize: 27);
+        for (int i = 0; i < relicOffers.Length; i++)
+        {
+            int index = i;
+            relicOffers[i] = Button(relicRow, "RelicOffer" + i, "", new Vector2((i - 1) * 350, 0),
+                () => adventure.BuyShopRelic(index), new Vector2(.5f, .5f), 204);
+            relicIcons[i] = RelicOfferTooltip.AddIcon(relicOffers[i].transform, 52, -57);
+            relicPrices[i] = relicOffers[i].GetComponentInChildren<TMP_Text>();
+            relicPrices[i].fontSize = 23;
+            relicPrices[i].rectTransform.offsetMin = new Vector2(76, 0);
+            relicOfferTargets[i] = relicTooltip.Attach(relicOffers[i].image);
+        }
+        message = Text(shopContent, "Message", "", new Vector2(0, 220), new Vector2(1500, 54), new Vector2(.5f, 0), 26);
+        removeButton = Button(shopContent, "RemoveCard", "", new Vector2(0, 148), OpenRemoval, new Vector2(.5f, 0), 460);
+        Button(shopContent, "LeaveShop", "상점 나가기", new Vector2(0, 59), adventure.LeaveShop, new Vector2(.5f, 0));
         BuildRemoval(); BuildDetail();
     }
+    private void OnRectTransformDimensionsChange() => FitShopContent();
+
+    private void FitShopContent()
+    {
+        if (shopContent == null) return;
+        Rect available = ((RectTransform)transform).rect;
+        if (available.width <= 0 || available.height <= 0) return;
+        float scale = Mathf.Min(1f, Mathf.Min(available.width / ShopContentSize.x, available.height / ShopContentSize.y));
+        shopContent.localScale = Vector3.one * scale;
+    }
+
     private void OnEnable()
     {
         if (adventure == null) return;
@@ -90,9 +125,22 @@ public class ShopUI : MonoBehaviour
             bool sold = shop.IsSold(i);
             prices[i].text = sold ? "품절" : i == shop.DiscountIndex
                 ? $"50% 할인\n<s>{shop.BasePrice}골드</s> → {shop.Price(i)}골드" : $"{shop.Price(i)}골드";
-            prices[i].color = sold ? Color.gray : i == shop.DiscountIndex
-                ? new Color(1, .8f, .35f) : new Color(.95f, .9f, .78f);
-            offers[i].GetComponent<Button>().interactable = !sold;
+            bool affordable = run.Gold >= shop.Price(i);
+            prices[i].color = sold || !affordable ? Color.gray : i == shop.DiscountIndex
+                ? new Color(1, .8f, .35f) : DungeonUiPalette.Ivory;
+            offers[i].GetComponent<Button>().interactable = !sold && affordable;
+        }
+        for (int i = 0; i < relicOffers.Length; i++)
+        {
+            RelicData relic = shop.GetRelic(i);
+            bool available = relic != null && !run.OwnsRelic(relic);
+            bool affordable = run.Gold >= shop.RelicPrice;
+            relicPrices[i].text = available ? $"{shop.RelicPrice}골드" : "품절";
+            relicPrices[i].color = available && affordable ? DungeonUiPalette.Ivory : Color.gray;
+            relicOffers[i].interactable = available && affordable;
+            RelicOfferTooltip.SetIcon(relicIcons[i], relic);
+            relicOfferTargets[i].SetRelic(relic);
+            relicOffers[i].gameObject.SetActive(relic != null);
         }
         removeButton.GetComponentInChildren<TMP_Text>().text = shop.CardRemovalUsed
             ? "카드 제거 · 이용 완료" : $"카드 제거 · {run.CardRemovalPrice}골드";
@@ -104,7 +152,7 @@ public class ShopUI : MonoBehaviour
     {
         removalPanel = Rect("RemovePicker", transform).gameObject;
         Stretch((RectTransform)removalPanel.transform, Vector2.zero, Vector2.zero);
-        removalPanel.AddComponent<Image>().color = new Color(.035f, .045f, .06f, 1);
+        removalPanel.AddComponent<Image>().color = DungeonUiPalette.Ink;
         removalHeading = Text(removalPanel.transform, "Title", "", new Vector2(0, -70), new Vector2(1300, 100), new Vector2(.5f, 1));
         RectTransform root = Rect("Scroll", removalPanel.transform);
         Stretch(root, new Vector2(60, 115), new Vector2(-60, -140));
@@ -128,6 +176,7 @@ public class ShopUI : MonoBehaviour
     private void OpenRemoval()
     {
         if (!adventure.CanRemoveShopCard) return;
+        relicTooltip.Hide();
         removalPanel.SetActive(true); removalPanel.transform.SetAsLastSibling();
         RefreshRemoval(); RefreshBalances();
     }
@@ -153,15 +202,15 @@ public class ShopUI : MonoBehaviour
     {
         detailPanel = Rect("ShopCardDetail", transform).gameObject;
         Stretch((RectTransform)detailPanel.transform, Vector2.zero, Vector2.zero);
-        var shade = detailPanel.AddComponent<Image>(); shade.color = new Color(.025f, .03f, .045f, .98f);
+        var shade = detailPanel.AddComponent<Image>(); shade.color = DungeonUiPalette.Shade;
         var backdrop = detailPanel.AddComponent<Button>(); backdrop.targetGraphic = shade;
         backdrop.transition = Selectable.Transition.None; backdrop.onClick.AddListener(CloseDetail);
         RectTransform holder = Rect("EnlargedCard", detailPanel.transform);
         Place(holder, new Vector2(.5f, .5f), new Vector2(0, 65), new Vector2(240, 380));
-        holder.localScale = Vector3.one * 1.8f;
+        holder.localScale = Vector3.one * Mathf.Clamp((((RectTransform)transform).rect.height - 360) / 380, 1, 1.8f);
         detailCard = Card(holder, Vector2.zero);
         RectTransform toggleRoot = Rect("UpgradePreview", detailPanel.transform);
-        Place(toggleRoot, new Vector2(.5f, .5f), new Vector2(0, -325), new Vector2(360, 60));
+        Place(toggleRoot, new Vector2(.5f, 0), new Vector2(0, 200), new Vector2(360, 60));
         toggleRoot.gameObject.AddComponent<Image>().color = Color.clear;
         previewToggle = toggleRoot.gameObject.AddComponent<Toggle>();
         RectTransform box = Rect("Checkbox", toggleRoot);
@@ -172,28 +221,26 @@ public class ShopUI : MonoBehaviour
         previewToggle.targetGraphic = background; previewToggle.graphic = check;
         Text(toggleRoot, "Caption", "강화 적용시", new Vector2(40, 0), new Vector2(260, 60));
         previewToggle.onValueChanged.AddListener(Preview);
-        detailNote = Text(detailPanel.transform, "Note", "", new Vector2(0, -390), new Vector2(1300, 55), fontSize: 25);
+        detailNote = Text(detailPanel.transform, "Note", "", new Vector2(0, 130), new Vector2(1300, 55), new Vector2(.5f, 0), 25);
         confirmButton = Button(detailPanel.transform, "Confirm", "", new Vector2(-200, 60), Confirm, new Vector2(.5f, 0), 360);
-        Button(detailPanel.transform, "Back", "돌아가기 (ESC)", new Vector2(200, 60), CloseDetail, new Vector2(.5f, 0), 320);
+        Button(detailPanel.transform, "Back", "돌아가기 (ESC)", new Vector2(200, 60),
+            CloseDetail, new Vector2(.5f, 0), 320);
         detailPanel.SetActive(false);
-    }
-    private void SelectOffer(int index)
-    {
-        if (!adventure.IsShopping || adventure.CurrentShop.IsSold(index)) return;
-        selectedOffer = index; selectedRemoval = null;
-        ShowDetail(new CardInstance(adventure.CurrentShop.Cards[index]));
     }
     private void SelectRemoval(CardInstance card)
     {
-        selectedRemoval = card; selectedOffer = -1;
-        ShowDetail(card);
-    }
-    private void ShowDetail(CardInstance card)
-    {
+        selectedRemoval = card;
         previewCard = card;
         previewToggle.SetIsOnWithoutNotify(card.IsUpgraded); previewToggle.interactable = card.CanUpgrade;
+        Preview(previewToggle.isOn);
+        OpenDetailPanel();
+    }
+
+    private void OpenDetailPanel()
+    {
+        relicTooltip.Hide();
         detailPanel.SetActive(true); detailPanel.transform.SetAsLastSibling();
-        Preview(previewToggle.isOn); RefreshDetailAction();
+        RefreshDetailAction();
         if (UnityEngine.EventSystems.EventSystem.current != null)
             UnityEngine.EventSystems.EventSystem.current.SetSelectedGameObject(null);
     }
@@ -204,23 +251,22 @@ public class ShopUI : MonoBehaviour
     }
     private void RefreshDetailAction()
     {
-        int price = selectedRemoval != null ? adventure.Run.CardRemovalPrice : adventure.CurrentShop.Price(selectedOffer);
-        bool canPay = adventure.Run.Gold >= price;
-        confirmButton.GetComponentInChildren<TMP_Text>().text = $"{(selectedRemoval != null ? "제거 확정" : "구매 확정")} · {price}골드";
-        confirmButton.interactable = canPay;
-        detailNote.text = !canPay ? $"골드가 부족합니다. · 보유 {adventure.Run.Gold}골드"
-            : selectedRemoval != null ? "확정하면 선택한 카드 한 장을 덱에서 제거합니다."
-            : "확정하면 현재 카드를 구매합니다. 강화 체크는 미리보기입니다.";
+        int price = adventure.Run.CardRemovalPrice;
+        int gold = adventure.Run.Gold;
+        confirmButton.GetComponentInChildren<TMP_Text>().text = $"제거 확정 · {price}골드";
+        confirmButton.interactable = gold >= price;
+        detailNote.text = gold < price ? $"골드가 부족합니다. · 보유 {gold}골드"
+            : "확정하면 선택한 카드 한 장을 덱에서 제거합니다.";
     }
+
     private void Confirm()
     {
         if (selectedRemoval != null) adventure.RemoveShopCard(selectedRemoval);
-        else if (selectedOffer >= 0) adventure.BuyShopCard(selectedOffer);
     }
     private void CloseDetail()
     {
         if (detailPanel != null) detailPanel.SetActive(false);
-        selectedRemoval = null; previewCard = null; selectedOffer = -1;
+        selectedRemoval = null; previewCard = null;
     }
     public bool HandleBack()
     {
@@ -230,15 +276,18 @@ public class ShopUI : MonoBehaviour
         else adventure.LeaveShop();
         return true;
     }
-    private CardUI Card(Transform parent, Vector2 position)
+    private CardUI Card(Transform parent, Vector2 position, float scale = 1f)
     {
         // Inactive wrapper lets CardUI capture the final size/scale in Awake.
         bool active = parent.gameObject.activeSelf; parent.gameObject.SetActive(false);
         CardUI view = Instantiate(template, parent);
         Place((RectTransform)view.transform, new Vector2(.5f, .5f), position, new Vector2(240, 380));
-        view.transform.localScale = Vector3.one; view.gameObject.SetActive(true);
+        view.transform.localScale = Vector3.one * scale;
+        view.gameObject.SetActive(true);
         parent.gameObject.SetActive(active);
-        view.SetBasePosition(position); view.SetRewardMode(); view.CancelDrag();
+        view.SetBasePosition(position, scale);
+        view.SetRewardMode();
+        view.CancelDrag();
         return view;
     }
     private TMP_Text Text(Transform parent, string name, string caption, Vector2 pos, Vector2 size, Vector2? anchor = null, float fontSize = 28)
@@ -247,13 +296,13 @@ public class ShopUI : MonoBehaviour
         label.font = fontTemplate.font; label.fontSharedMaterial = fontTemplate.fontSharedMaterial;
         label.fontSize = fontSize;
         label.alignment = TextAlignmentOptions.Center; label.raycastTarget = false;
-        label.color = new Color(.95f, .9f, .78f); label.text = caption;
+        label.color = DungeonUiPalette.Ivory; label.text = caption;
         Place(label.rectTransform, anchor ?? new Vector2(.5f, .5f), pos, size); return label;
     }
     private Button Button(Transform parent, string name, string caption, Vector2 pos, UnityEngine.Events.UnityAction action, Vector2 anchor, float width = 300)
     {
         var rect = Rect(name, parent); Place(rect, anchor, pos, new Vector2(width, 70));
-        var image = rect.gameObject.AddComponent<Image>(); image.color = new Color(.22f, .25f, .3f);
+        var image = rect.gameObject.AddComponent<Image>(); image.color = DungeonUiPalette.Button;
         var button = rect.gameObject.AddComponent<Button>(); button.targetGraphic = image; button.onClick.AddListener(action);
         Stretch(Text(rect, "Label", caption, Vector2.zero, Vector2.zero).rectTransform, Vector2.zero, Vector2.zero);
         return button;

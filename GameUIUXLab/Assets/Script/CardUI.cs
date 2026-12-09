@@ -21,6 +21,8 @@ public class CardUI : MonoBehaviour,IPointerEnterHandler,IPointerExitHandler,IBe
     [SerializeField] private float hoverScale = 1.3f;
     [SerializeField] private float moveSpeed = 12f;
 
+    private static readonly Color UnaffordableCostColor = new Color(1f, .68f, .58f);
+    private Color defaultCostColor;
     private RectTransform rectTransform;
     private RectTransform parentRect;
 
@@ -35,9 +37,14 @@ public class CardUI : MonoBehaviour,IPointerEnterHandler,IPointerExitHandler,IBe
     private ScrollRect browseScroll;
     private bool scrollingList;
     private Vector2 dragOffset;
+    private CardTargetArrow targetArrow;
+    private Canvas targetArrowCanvas;
+    private bool isAiming;
+    private bool isHovered;
     private PlayerStatus damagePreviewPlayer;
     private EnemyStatus damagePreviewTarget;
     private Func<Vector2, EnemyStatus> getDamagePreviewTarget;
+    private Action onInsufficientEnergy;
 
     public event Action<CardUI> OnCardClicked;
     public event Action<CardUI,Vector2> OnCardDropped;
@@ -46,6 +53,7 @@ public class CardUI : MonoBehaviour,IPointerEnterHandler,IPointerExitHandler,IBe
 
     private void Awake()
     {
+        if (costText != null) defaultCostColor = costText.color;
         rectTransform = GetComponent<RectTransform>();
         parentRect = rectTransform.parent as RectTransform;
 
@@ -78,7 +86,7 @@ public class CardUI : MonoBehaviour,IPointerEnterHandler,IPointerExitHandler,IBe
     }
 
     public void SetCard(CardInstance cardInstance, PlayerStatus player = null,
-        Func<Vector2, EnemyStatus> findTarget = null)
+        Func<Vector2, EnemyStatus> findTarget = null, Action onInsufficientEnergy = null)
     {
         if (cardInstance == null)
         {
@@ -89,11 +97,12 @@ public class CardUI : MonoBehaviour,IPointerEnterHandler,IPointerExitHandler,IBe
         SetDamagePreviewTarget(null);
         SetDamagePreviewPlayer(player);
         getDamagePreviewTarget = findTarget;
+        this.onInsufficientEnergy = onInsufficientEnergy;
         CardInstance = cardInstance;
         CardVersion data = cardInstance.Version;
 
         nameText.text = data.CardName;
-        costText.text = cardInstance.CurrentCost.ToString();
+        RefreshCost();
         typeText.text = data.Type.ToString();
         RefreshDescription();
         if (artworkImage != null)
@@ -109,11 +118,13 @@ public class CardUI : MonoBehaviour,IPointerEnterHandler,IPointerExitHandler,IBe
         SetDamagePreviewTarget(null);
         SetDamagePreviewPlayer(null);
         getDamagePreviewTarget = null;
+        onInsufficientEnergy = null;
 
-        isDragging = false;
+        CancelDrag();
 
         nameText.text = "";
         costText.text = "";
+        costText.color = defaultCostColor;
         typeText.text = "";
         descriptionText.text = "";
         if (artworkImage != null)
@@ -128,6 +139,15 @@ public class CardUI : MonoBehaviour,IPointerEnterHandler,IPointerExitHandler,IBe
         rectTransform.localScale = baseScale;
     }
 
+    private void RefreshCost()
+    {
+        if (CardInstance == null) return;
+        int cost = CardInstance.CurrentCost;
+        costText.text = cost.ToString();
+        costText.color = damagePreviewPlayer != null && damagePreviewPlayer.CurrentEnergy < cost
+            ? UnaffordableCostColor : defaultCostColor;
+    }
+
     private void RefreshDescription()
     {
         if (CardInstance != null)
@@ -137,9 +157,17 @@ public class CardUI : MonoBehaviour,IPointerEnterHandler,IPointerExitHandler,IBe
     private void SetDamagePreviewPlayer(PlayerStatus player)
     {
         if (damagePreviewPlayer == player) return;
-        if (damagePreviewPlayer != null) damagePreviewPlayer.OnStatusChanged -= RefreshDescription;
+        if (damagePreviewPlayer != null)
+        {
+            damagePreviewPlayer.OnStatusChanged -= RefreshDescription;
+            damagePreviewPlayer.OnEnergyChanged -= RefreshCost;
+        }
         damagePreviewPlayer = player;
-        if (isActiveAndEnabled && player != null) player.OnStatusChanged += RefreshDescription;
+        if (isActiveAndEnabled && player != null)
+        {
+            player.OnStatusChanged += RefreshDescription;
+            player.OnEnergyChanged += RefreshCost;
+        }
     }
 
     private void SetDamagePreviewTarget(EnemyStatus target)
@@ -155,7 +183,9 @@ public class CardUI : MonoBehaviour,IPointerEnterHandler,IPointerExitHandler,IBe
     {
         if (damagePreviewPlayer == null) return;
         damagePreviewPlayer.OnStatusChanged += RefreshDescription;
+        damagePreviewPlayer.OnEnergyChanged += RefreshCost;
         RefreshDescription();
+        RefreshCost();
     }
 
     public void OnClickCard()
@@ -171,8 +201,8 @@ public class CardUI : MonoBehaviour,IPointerEnterHandler,IPointerExitHandler,IBe
         if (isDragging)
             return;
 
-        targetPosition = basePosition + Vector2.up * hoverMoveY;
-        targetScale = baseScale * hoverScale;
+        isHovered = true;
+        RefreshRestPose();
     }
 
     public void OnPointerExit(PointerEventData eventData)
@@ -180,8 +210,8 @@ public class CardUI : MonoBehaviour,IPointerEnterHandler,IPointerExitHandler,IBe
         if (isDragging)
             return;
 
-        targetPosition = basePosition;
-        targetScale = baseScale;
+        isHovered = false;
+        RefreshRestPose();
     }
 
     public void OnBeginDrag(PointerEventData eventData)
@@ -197,10 +227,25 @@ public class CardUI : MonoBehaviour,IPointerEnterHandler,IPointerExitHandler,IBe
             || CardInstance == null || isRewardCard)
             return;
 
-        isDragging = true;
-        SetDamagePreviewTarget(getDamagePreviewTarget?.Invoke(eventData.position));
+        if (damagePreviewPlayer != null && damagePreviewPlayer.CurrentEnergy < CardInstance.CurrentCost)
+        {
+            eventData.eligibleForClick = false;
+            onInsufficientEnergy?.Invoke();
+            return;
+        }
 
+        isDragging = true;
+        isHovered = false;
+        isAiming = CardInstance.Version.TargetType == CardTargetType.Enemy;
+        SetDamagePreviewTarget(getDamagePreviewTarget?.Invoke(eventData.position));
         targetScale = baseScale * hoverScale;
+
+        if (isAiming)
+        {
+            rectTransform.anchoredPosition = basePosition + Vector2.up * hoverMoveY;
+            UpdateTargetArrow(eventData);
+            return;
+        }
 
         if (RectTransformUtility.ScreenPointToLocalPointInRectangle(
             parentRect,
@@ -220,7 +265,11 @@ public class CardUI : MonoBehaviour,IPointerEnterHandler,IPointerExitHandler,IBe
 
         if (IsCancelPressed()) { CancelDrag(); return; }
         SetDamagePreviewTarget(getDamagePreviewTarget?.Invoke(eventData.position));
-
+        if (isAiming)
+        {
+            UpdateTargetArrow(eventData);
+            return;
+        }
         if (RectTransformUtility.ScreenPointToLocalPointInRectangle(
             parentRect,
             eventData.position,
@@ -246,12 +295,56 @@ public class CardUI : MonoBehaviour,IPointerEnterHandler,IPointerExitHandler,IBe
         if (IsCancelPressed()) { CancelDrag(); return; }
 
         isDragging = false;
+        HideTargetArrow();
         SetDamagePreviewTarget(null);
+        RefreshRestPose();
 
         OnCardDropped?.Invoke(this, eventData.position);
+    }
 
-        targetPosition = basePosition;
-        targetScale = baseScale;
+    private void UpdateTargetArrow(PointerEventData eventData)
+    {
+        if (targetArrow == null)
+        {
+            Canvas parentCanvas = GetComponentInParent<Canvas>();
+            if (parentCanvas == null) return;
+            targetArrowCanvas = parentCanvas.rootCanvas;
+
+            var arrow = new GameObject("Card Target Arrow", typeof(RectTransform), typeof(CanvasRenderer));
+            arrow.SetActive(false);
+            arrow.layer = targetArrowCanvas.gameObject.layer;
+            arrow.transform.SetParent(targetArrowCanvas.transform, false);
+            targetArrow = arrow.AddComponent<CardTargetArrow>();
+            targetArrow.raycastTarget = false;
+            targetArrow.maskable = false;
+            targetArrow.rectTransform.anchorMin = Vector2.zero;
+            targetArrow.rectTransform.anchorMax = Vector2.one;
+            targetArrow.rectTransform.sizeDelta = Vector2.zero;
+            targetArrow.rectTransform.anchoredPosition = Vector2.zero;
+        }
+
+        RectTransform arrowRect = targetArrow.rectTransform;
+        Vector3 top = rectTransform.TransformPoint(new Vector3(rectTransform.rect.center.x, rectTransform.rect.yMax));
+        Vector2 origin = arrowRect.InverseTransformPoint(top);
+        Camera arrowCamera = targetArrowCanvas.renderMode == RenderMode.ScreenSpaceOverlay
+            ? null : targetArrowCanvas.worldCamera;
+        if (RectTransformUtility.ScreenPointToLocalPointInRectangle(
+            arrowRect, eventData.position, arrowCamera, out Vector2 destination))
+        {
+            if (!targetArrow.gameObject.activeSelf) arrowRect.SetAsLastSibling();
+            targetArrow.Show(origin, destination, damagePreviewTarget != null);
+        }
+    }
+
+    private void HideTargetArrow()
+    {
+        isAiming = false;
+        if (targetArrow != null) targetArrow.gameObject.SetActive(false);
+    }
+
+    private void OnDestroy()
+    {
+        if (targetArrow != null) Destroy(targetArrow.gameObject);
     }
 
     private static bool IsCancelPressed() => Mouse.current != null
@@ -261,9 +354,10 @@ public class CardUI : MonoBehaviour,IPointerEnterHandler,IPointerExitHandler,IBe
     {
         scrollingList = false;
         isDragging = false;
+        isHovered = false;
+        HideTargetArrow();
         SetDamagePreviewTarget(null);
-        targetPosition = basePosition;
-        targetScale = baseScale;
+        RefreshRestPose();
         if (rectTransform == null) return;
         rectTransform.anchoredPosition = basePosition;
         rectTransform.localScale = baseScale;
@@ -271,18 +365,35 @@ public class CardUI : MonoBehaviour,IPointerEnterHandler,IPointerExitHandler,IBe
 
     private void OnDisable()
     {
-        if (damagePreviewPlayer != null) damagePreviewPlayer.OnStatusChanged -= RefreshDescription;
+        if (damagePreviewPlayer != null)
+        {
+            damagePreviewPlayer.OnStatusChanged -= RefreshDescription;
+            damagePreviewPlayer.OnEnergyChanged -= RefreshCost;
+        }
         CancelDrag();
     }
 
-    public void SetBasePosition(Vector2 position)
+    public void SetBasePosition(Vector2 position, float scale = 1f, bool compactHover = false)
     {
         basePosition = position;
-
-        if (!isDragging)
+        baseScale = Vector3.one * scale;
+        if (compactHover)
         {
-            targetPosition = basePosition;
+            hoverMoveY = 22f * scale;
+            hoverScale = 1.07f;
         }
+        if (!isDragging) RefreshRestPose();
+        else if (isAiming)
+        {
+            rectTransform.anchoredPosition = basePosition + Vector2.up * hoverMoveY;
+            targetScale = baseScale * hoverScale;
+        }
+    }
+
+    private void RefreshRestPose()
+    {
+        targetPosition = isHovered ? basePosition + Vector2.up * hoverMoveY : basePosition;
+        targetScale = isHovered ? baseScale * hoverScale : baseScale;
     }
 
     public void SetRewardMode()

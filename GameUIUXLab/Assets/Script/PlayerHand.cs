@@ -13,6 +13,9 @@ public class PlayerHand : MonoBehaviour
     [SerializeField] private float maxHandWidth = 1200f;
     [SerializeField] private float cardHigh;
 
+    private const float CornerClearance = 470f;
+    private float handCeiling = float.PositiveInfinity;
+
     private readonly List<CardUI> cardPool = new();
     private readonly List<CardUI> activeCards = new();
 
@@ -50,7 +53,7 @@ public class PlayerHand : MonoBehaviour
         OnCardDropped?.Invoke(card, screenPosition);
     }
     public void AddCard(CardInstance cardInstance, PlayerStatus player = null,
-        Func<Vector2, EnemyStatus> getDamagePreviewTarget = null)
+        Func<Vector2, EnemyStatus> getDamagePreviewTarget = null, Action onInsufficientEnergy = null)
     {
         if (cardInstance == null)
             return;
@@ -59,7 +62,7 @@ public class PlayerHand : MonoBehaviour
         {
             if (!card.gameObject.activeSelf)
             {
-                card.SetCard(cardInstance, player, getDamagePreviewTarget);
+                card.SetCard(cardInstance, player, getDamagePreviewTarget, onInsufficientEnergy);
                 card.gameObject.SetActive(true);
 
                 RefreshLayout();
@@ -102,16 +105,25 @@ public class PlayerHand : MonoBehaviour
         if (cardCount == 0)
             return;
 
-        float spacing = cardSpacing;
+        var handRect = (RectTransform)transform;
+        Rect cardRect = ((RectTransform)activeCards[0].transform).rect;
+        float bottom = handRect.rect.yMin + 14f + cardHigh;
+        float availableHeight = Mathf.Min(handRect.rect.yMin + handRect.rect.height * .75f, handCeiling) - bottom - 8f;
+        // Include the hover pose in the fit so it also stays below the health bars.
+        float scale = Mathf.Clamp(availableHeight / (cardRect.height * 1.07f + 22f), .05f, .82f);
+        if (handRect.rect.width > 0)
+            scale = Mathf.Min(scale, handRect.rect.width * .30f / cardRect.width);
+        float spacing = cardSpacing * scale;
 
         if (cardCount > 1)
         {
             float availableWidth = maxHandWidth;
-            if (transform is RectTransform handRect && handRect.rect.width > 0)
+            if (handRect.rect.width > 0)
             {
-                // Leave both lower corners clear for the combat controls.
-                float cardWidth = ((RectTransform)activeCards[0].transform).rect.width;
-                availableWidth = Mathf.Min(availableWidth, Mathf.Max(0, handRect.rect.width - 470f - cardWidth));
+                // Keep the lower corners clear for the combat controls.
+                float clearance = Mathf.Min(CornerClearance, handRect.rect.width * .40f);
+                availableWidth = Mathf.Min(availableWidth,
+                    Mathf.Max(0, handRect.rect.width - clearance - cardRect.width * scale * 1.07f));
             }
             spacing = Mathf.Min(spacing, availableWidth / (cardCount - 1));
         }
@@ -123,9 +135,22 @@ public class PlayerHand : MonoBehaviour
         {
             float x = startX + spacing * i;
 
-            float edgeOffset = totalWidth > 0 ? 18f * Mathf.Abs(x) / (totalWidth * .5f) : 0f;
-            activeCards[i].SetBasePosition(new Vector2(x, cardHigh - edgeOffset));
+            float centerLift = totalWidth > 0 ? 8f * (1f - Mathf.Abs(x) / (totalWidth * .5f)) : 0f;
+            activeCards[i].SetBasePosition(new Vector2(x, bottom - handRect.rect.yMin + centerLift), scale, compactHover: true);
         }
+    }
+
+    public void SetScreenCeiling(float screenY, Camera uiCamera)
+    {
+        float ceiling = float.PositiveInfinity;
+        if (float.IsFinite(screenY) && RectTransformUtility.ScreenPointToLocalPointInRectangle(
+            (RectTransform)transform, new Vector2(Screen.width * .5f, screenY), uiCamera, out Vector2 point))
+        {
+            ceiling = point.y - 24f;
+        }
+        if (handCeiling == ceiling || Mathf.Abs(handCeiling - ceiling) < .5f) return;
+        handCeiling = ceiling;
+        RefreshLayout();
     }
 
     private void OnRectTransformDimensionsChange() => RefreshLayout();
