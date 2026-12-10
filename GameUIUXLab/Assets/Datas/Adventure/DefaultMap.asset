@@ -62,6 +62,7 @@ MonoBehaviour:
     HealAmount: 0
     HealPercent: 0
     Card: {fileID: 0}
+    Relic: {fileID: 0}
     UpgradeCard: 0
     Shop: {fileID: 0}
   - Label: "\uC870\uC6A9\uD788 \uAE30\uB3C4\uD55C\uB2E4"
@@ -72,6 +73,7 @@ MonoBehaviour:
     HealAmount: 0
     HealPercent: 10
     Card: {fileID: 0}
+    Relic: {fileID: 0}
     UpgradeCard: 0
     Shop: {fileID: 0}
   - Label: "\uC9C0\uB098\uAC04\uB2E4"
@@ -82,8 +84,10 @@ MonoBehaviour:
     HealAmount: 0
     HealPercent: 0
     Card: {fileID: 0}
+    Relic: {fileID: 0}
     UpgradeCard: 0
     Shop: {fileID: 0}
+  TreasureRelicRewards: {fileID: 0}
 --- !u!114 &11400002
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -108,6 +112,7 @@ MonoBehaviour:
     HealAmount: 0
     HealPercent: 0
     Card: {fileID: 0}
+    Relic: {fileID: 0}
     UpgradeCard: 0
     Shop: {fileID: 0}
   - Label: "\uCE58\uB8CC \uC57D\uD488\uC744 \uC0AC\uC6A9\uD55C\uB2E4"
@@ -118,6 +123,7 @@ MonoBehaviour:
     HealAmount: 12
     HealPercent: 0
     Card: {fileID: 0}
+    Relic: {fileID: 0}
     UpgradeCard: 0
     Shop: {fileID: 0}
   - Label: "\uC9C0\uB098\uAC04\uB2E4"
@@ -128,8 +134,10 @@ MonoBehaviour:
     HealAmount: 0
     HealPercent: 0
     Card: {fileID: 0}
+    Relic: {fileID: 0}
     UpgradeCard: 0
     Shop: {fileID: 0}
+  TreasureRelicRewards: {fileID: 0}
 --- !u!114 &11400003
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -154,6 +162,7 @@ MonoBehaviour:
     HealAmount: 0
     HealPercent: 0
     Card: {fileID: 0}
+    Relic: {fileID: 0}
     UpgradeCard: 1
     Shop: {fileID: 0}
   - Label: "\uB300\uC7A5\uC7A5\uC774\uC758 \uB9DD\uCE58\uB97C \uBC1B\uB294\uB2E4"
@@ -175,5 +184,7 @@ MonoBehaviour:
     HealAmount: 0
     HealPercent: 0
     Card: {fileID: 0}
+    Relic: {fileID: 0}
     UpgradeCard: 0
     Shop: {fileID: 0}
+  TreasureRelicRewards: {fileID: 0}
